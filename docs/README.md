@@ -1,0 +1,26 @@
+# BackPlane documentation
+
+Start with [architecture.md](architecture.md), then read the page for the part you're working on.
+
+| Page | Covers |
+|---|---|
+| [architecture.md](architecture.md) | The modules, how a request flows, and where each thing lives |
+| [data-model.md](data-model.md) | The SQLite model, changes and the change log, migrations, archiving |
+| [documents.md](documents.md) | Configs, installation and staging runbooks, LOAs: inputs, rendering, history |
+| [configuration.md](configuration.md) | Environment variables and files |
+| [deployment.md](deployment.md) | Running it in production, with or without Docker; the LOA logo; backups |
+| [security.md](security.md) | Secrets, encryption, and the lack of authentication |
+| [development.md](development.md) | Setup, `scripts/dev.sh`, tests, demo data |
+
+Each module also has a README of its own:
+- [`backplane/README.md`](../backplane/README.md)
+- [`backplane/backend/README.md`](../backplane/backend/README.md)
+- [`backplane/backend/src/canonical/README.md`](../backplane/backend/src/canonical/README.md)
+- [`backplane/frontend/README.md`](../backplane/frontend/README.md)
+- [`backplane/shared/README.md`](../backplane/shared/README.md)
+
+## History
+
+BackPlane started as a single JSON file, edited by hand. A Python/Jinja command-line tool generated the documents from
+it, and a first web app edited the same file. The current app replaces both with a SQLite model behind that app's
+screens, and its documents are ports of the earlier tool's templates.

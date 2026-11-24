@@ -1,0 +1,17 @@
+# docker compose up -d   →   http://127.0.0.1:3001
+# Data (database and secrets key) is in the backplane-data volume: back it up as one. See docs/deployment.md.
+services:
+  backplane:
+    build: .
+    image: backplane
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3001"   # localhost only: there is no login, put your own access control in front
+    volumes:
+      - backplane-data:/data
+      # A logo of your own for LOAs:
+      # - ./my-logo.png:/config/logo.png:ro
+    # environment:
+    #   BACKPLANE_LOA_LOGO: /config/logo.png
+volumes:
+  backplane-data:

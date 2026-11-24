@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/*.sqlite*
+**/*.key
+.env
+.env.*
+**/coverage
+**/*.log
+Dockerfile
+compose.yaml

@@ -1,0 +1,18 @@
+{
+  "watch": [
+    "src",
+    "../shared"
+  ],
+  "ext": "ts,js,json",
+  "ignore": ["src/**/*.test.ts", "src/**/*.spec.ts", "dist/**/*", "node_modules/**/*"],
+  "exec": "ts-node src/server.ts",
+  "env": {
+    "NODE_ENV": "development"
+  },
+  "restartable": "rs",
+  "delay": 1000,
+  "verbose": true,
+  "legacyWatch": true,
+  "polling": true,
+  "pollingInterval": 1000
+}

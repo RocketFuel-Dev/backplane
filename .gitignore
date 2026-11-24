@@ -1,0 +1,41 @@
+# Node modules
+node_modules/
+
+# Compiled output
+dist/
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Local tool settings and test output
+.claude/settings.local.json
+/playwright-report/
+/test-results/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+npm-debug.log*
+
+# Environment variables
+.env
+.env.local
+
+
+# BackPlane rework: local caches and browser-harness output (never committed)
+backplane/frontend/.vite-cache/
+backplane/frontend/evidence/
+backplane/backend/tests/evidence/
+
+# Production data from .env.example (database and secrets key)
+/backplane/data/
