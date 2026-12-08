@@ -20,14 +20,19 @@
 | Variable | Default | What it sets |
 |---|---|---|
 | `BACKPLANE_API_TARGET` | `http://127.0.0.1:3001` | Where Vite proxies `/api` |
+| `VITE_API_URL` | `/api` | The API's base URL in the web app, read when it's built or Vite starts. Leave it unset unless the API is somewhere else. |
 
 ## `scripts/dev.sh`
 
 | Variable | Default | What it sets |
 |---|---|---|
 | `BACKPLANE_DEV_DIR` | `~/.local/share/backplane-dev` | Folder for the database and key |
+| `BACKPLANE_DB_PATH` | `$BACKPLANE_DEV_DIR/backplane.sqlite` | The database file |
+| `BACKPLANE_SECRET_KEY_FILE` | `$BACKPLANE_DEV_DIR/secret.key` | The key file |
 | `API_PORT` | `3031` | The API's port |
 | `WEB_PORT` | `5191` | The web app's port |
+
+`dev.sh` takes these from the shell; it doesn't read `backplane/.env`, which is for `npm start`.
 
 ## Settings in the app
 

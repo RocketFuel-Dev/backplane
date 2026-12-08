@@ -15,7 +15,3 @@ server listens on `127.0.0.1` only; the Docker image listens on all addresses in
 - **Through the API:** the API says whether a secret is set, never its value.
 - **In documents:** stored documents hold placeholders; secrets are filled in only in the download.
 - **In the change log:** a secret is logged by name, never by value.
-
-## Reporting a vulnerability
-
-> TODO: contact and process.

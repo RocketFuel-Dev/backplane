@@ -1,0 +1,70 @@
+name: Feature request
+description: Suggest a new or changed BackPlane capability
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting an improvement. Search the documentation and open and closed issues first, use a descriptive title, and keep one request per issue. See [CONTRIBUTING.md](https://github.com/RocketFuel-Dev/backplane/blob/main/.github/CONTRIBUTING.md) for more help.
+  - type: markdown
+    attributes:
+      value: |
+        **This form and its attachments are public.** Never include databases or backups, secrets key files, `.env` files, keys, tokens, passwords, password hashes, SNMP secrets, unlock codes, customer/contact/topology data, or unredacted screenshots or logs. Replace hostnames, IPs, identifiers, contacts, tokens, and payload values with obviously fabricated values while preserving only the smallest relevant structure.
+  - type: textarea
+    id: problem-users
+    attributes:
+      label: User problem and affected users
+      description: What problem or use case exists, and who experiences it?
+    validations:
+      required: true
+  - type: textarea
+    id: desired-behavior
+    attributes:
+      label: Desired behavior
+      description: What you'd like to be able to do. It doesn't need a design.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and non-goals
+      description: Optional. What this request includes, and what it deliberately leaves out.
+      placeholder: |
+        In scope: ...
+        Not in scope: ...
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance checklist
+      description: Optional. How you'd know the request is done.
+      placeholder: |
+        - [ ] A user can...
+        - [ ] The result shows...
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints
+      description: Optional. Note compatibility, accessibility, operational, or other relevant constraints.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds
+      description: Optional. Describe other approaches or current workarounds.
+  - type: textarea
+    id: impact-priority
+    attributes:
+      label: Impact and priority context
+      description: Optional. Explain the value and urgency without including private or customer data.
+  - type: textarea
+    id: sanitized-example
+    attributes:
+      label: Sanitized example or UX flow
+      description: Optional. Use only obviously fabricated values and do not include or attach private or production data.
+      placeholder: A user selects SITE-DEMO-01 and sees...
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmation
+      options:
+        - label: I removed private and sensitive data from this request and every attachment.
+          required: true

@@ -89,11 +89,13 @@ the LOA logo (`BACKPLANE_LOA_LOGO`).
 - [Data model](docs/data-model.md): what the database holds and how changes are made.
 - [Documents](docs/documents.md): how configs, runbooks and LOAs are generated.
 - [Configuration](docs/configuration.md), [deployment](docs/deployment.md) and [security](docs/security.md).
-- [Development](docs/development.md): setup, tests, demo data.
+- [Development](docs/development.md): setup, running it locally, tests, demo data, troubleshooting.
+- [Contributing](.github/CONTRIBUTING.md): bug reports, feature requests and pull requests.
 
 ## Contributing
 
-> TODO: contribution guidelines, code of conduct, how to report security issues.
+Bug reports, feature requests and pull requests are welcome. [CONTRIBUTING.md](.github/CONTRIBUTING.md) explains how,
+and what never to post in a public issue.
 
 ## License
 

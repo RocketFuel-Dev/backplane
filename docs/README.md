@@ -10,7 +10,9 @@ Start with [architecture.md](architecture.md), then read the page for the part y
 | [configuration.md](configuration.md) | Environment variables and files |
 | [deployment.md](deployment.md) | Running it in production, with or without Docker; the LOA logo; backups |
 | [security.md](security.md) | Secrets, encryption, and the lack of authentication |
-| [development.md](development.md) | Setup, `scripts/dev.sh`, tests, demo data |
+| [development.md](development.md) | Setup, `scripts/dev.sh`, running it locally, tests, demo data, troubleshooting |
+
+To report a bug, request a feature or open a pull request, see [CONTRIBUTING.md](../.github/CONTRIBUTING.md).
 
 Each module also has a README of its own:
 - [`backplane/README.md`](../backplane/README.md)

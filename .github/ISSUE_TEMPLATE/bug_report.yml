@@ -1,0 +1,80 @@
+name: Bug report
+description: Report broken or unexpected behavior in BackPlane
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. Search the documentation and open and closed issues first, use a descriptive title, and report one problem per issue. `Unknown` and `not applicable` are acceptable where accurate. See [CONTRIBUTING.md](https://github.com/RocketFuel-Dev/backplane/blob/main/.github/CONTRIBUTING.md) for more help.
+  - type: markdown
+    attributes:
+      value: |
+        **This form and its attachments are public.** Never include databases or backups, secrets key files, `.env` files, keys, tokens, passwords, password hashes, SNMP secrets, unlock codes, customer/contact/topology data, or unredacted screenshots or logs. Replace hostnames, IPs, identifiers, contacts, tokens, and payload values with obviously fabricated values while preserving only the smallest relevant structure.
+  - type: textarea
+    id: workflow-current
+    attributes:
+      label: Affected workflow and current behavior
+      description: What were you doing, and what happened?
+      placeholder: While using a synthetic site named SITE-DEMO-01, the page...
+    validations:
+      required: true
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: Expected behavior
+      description: What should a user observe instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version, release, or commit
+      description: Enter unknown if you cannot determine it.
+      placeholder: unknown
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Relevant environment
+      description: Give the relevant operating system, browser, and installation method. Enter not applicable for items that do not apply.
+      placeholder: |
+        Operating system: ExampleOS 1
+        Browser: ExampleBrowser 1
+        Installation method: source checkout
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction or observations
+      description: Use numbered steps and only synthetic or sanitized inputs. If the problem is not reproducible, say so and give the smallest known trigger or observations.
+      placeholder: |
+        1. Create a synthetic site named SITE-DEMO-01.
+        2. Open the example workflow.
+        3. Observe the unexpected result.
+    validations:
+      required: true
+  - type: textarea
+    id: impact-workaround
+    attributes:
+      label: Impact, frequency, and workaround
+      description: Optional. Explain how often this happens, who it affects, and any safe workaround.
+  - type: textarea
+    id: regression
+    attributes:
+      label: Regression or last known good version
+      description: Optional. Say whether this worked before and identify the last known good version if known.
+  - type: textarea
+    id: sanitized-evidence
+    attributes:
+      label: Sanitized evidence
+      description: Optional. Provide only the smallest sanitized error excerpt or describe a redacted screenshot or small synthetic fixture. Do not include or attach private or production data.
+      placeholder: "switch.example.invalid returned: EXAMPLE_ERROR_CODE"
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmation
+      options:
+        - label: I removed private and sensitive data from this report and every attachment.
+          required: true
