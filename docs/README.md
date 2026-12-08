@@ -4,7 +4,7 @@ Start with [architecture.md](architecture.md), then read the page for the part y
 
 | Page | Covers |
 |---|---|
-| [architecture.md](architecture.md) | The modules, how a request flows, and where each thing lives |
+| [architecture.md](architecture.md) | The modules, how a request flows, the main concepts and the design decisions |
 | [data-model.md](data-model.md) | The SQLite model, changes and the change log, migrations, archiving |
 | [documents.md](documents.md) | Configs, installation and staging runbooks, LOAs: inputs, rendering, history |
 | [configuration.md](configuration.md) | Environment variables and files |
