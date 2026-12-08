@@ -24,6 +24,15 @@
   },
   "author": "RocketFuel",
   "license": "MIT",
+  "homepage": "https://github.com/RocketFuel-Dev/backplane#readme",
+  "bugs": {
+    "url": "https://github.com/RocketFuel-Dev/backplane/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RocketFuel-Dev/backplane.git",
+    "directory": "backplane"
+  },
   "allowScripts": {
     "esbuild@0.18.20": true
   }

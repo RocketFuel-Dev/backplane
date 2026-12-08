@@ -1,7 +1,7 @@
 # Contributing to BackPlane
 
 Thanks for helping improve BackPlane. You can contribute by reporting a bug, requesting a feature, or proposing a
-change in a pull request.
+change in a pull request. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Keep it public-safe
 

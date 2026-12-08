@@ -4,6 +4,15 @@
   "type": "module",
   "description": "BackPlane Web Interface",
   "license": "MIT",
+  "homepage": "https://github.com/RocketFuel-Dev/backplane#readme",
+  "bugs": {
+    "url": "https://github.com/RocketFuel-Dev/backplane/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RocketFuel-Dev/backplane.git",
+    "directory": "backplane/frontend"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",

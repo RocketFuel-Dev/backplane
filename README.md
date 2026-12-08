@@ -95,7 +95,8 @@ the LOA logo (`BACKPLANE_LOA_LOGO`).
 ## Contributing
 
 Bug reports, feature requests and pull requests are welcome. [CONTRIBUTING.md](.github/CONTRIBUTING.md) explains how,
-and what never to post in a public issue.
+and what never to post in a public issue. Everyone taking part follows the
+[code of conduct](.github/CODE_OF_CONDUCT.md).
 
 ## License
 
