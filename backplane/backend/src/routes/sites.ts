@@ -7,12 +7,11 @@ import { deviceRecord, siteCircuitIds, siteConnections, siteDeployment, siteDevi
 import { addDevice, installSiteDevice, removeSiteDevice, updateSiteDevice } from '../services/devices';
 import { fiberDeployment } from '../views/fibers';
 import { paginate } from '../views/list';
-import { notYet } from './notYet';
 import { createSite, saveOobConfig, updateSite } from '../services/sites';
 import { assignPort, editConnection, patchForCircuit, setIpConfig, unassignPort } from '../services/patchMatrix';
 import { connection } from '../views/sites';
 import { createDiaValidationRoute } from './diaValidation';
-import { addInventory, assignInventory, moveInventory, setItemStatus, unassignInventory } from '../services/inventory';
+import { assignInventory, moveInventory, setItemStatus } from '../services/inventory';
 
 export function requireSite(m: Model, code: string): string {
   const id = resolveSite(m, code);
@@ -53,11 +52,6 @@ export function createSiteRoutes(store: CanonicalStore): express.Router {
   router.get('/:id', asyncHandler(async (req: any, res: any) => {
     const m = loadModel(store);
     res.json({ success: true, data: siteDeployment(m, requireSite(m, req.params.id)) });
-  }));
-
-  router.get('/:id/connections', asyncHandler(async (req: any, res: any) => {
-    const m = loadModel(store);
-    res.json({ success: true, data: siteConnections(m, requireSite(m, req.params.id)) });
   }));
 
   router.get('/:id/fibers', asyncHandler(async (req: any, res: any) => {
@@ -161,12 +155,6 @@ export function createSiteRoutes(store: CanonicalStore): express.Router {
 
   router.use(createDiaValidationRoute(store));
 
-  router.post('/:siteId/inventory', asyncHandler(async (req: any, res: any) => {
-    const m = loadModel(store); requireSite(m, req.params.siteId);
-    const id = addInventory(store, req.body ?? {}, req.params.siteId);
-    res.status(201).json({ success: true, data: siteInventoryItems(loadModel(store), requireSite(loadModel(store), req.params.siteId))[id], message: 'Inventory item added' });
-  }));
-
   router.patch('/:siteId/inventory/:itemId/status', asyncHandler(async (req: any, res: any) => {
     const m = loadModel(store);
     requireItemAt(m, requireSite(m, req.params.siteId), req.params.itemId);
@@ -180,13 +168,6 @@ export function createSiteRoutes(store: CanonicalStore): express.Router {
     res.json({ success: true, message: 'Inventory assigned to the connection' });
   }));
 
-  router.delete('/:siteId/inventory/:itemId/unassign', asyncHandler(async (req: any, res: any) => {
-    const m = loadModel(store);
-    requireItemAt(m, requireSite(m, req.params.siteId), req.params.itemId);
-    unassignInventory(store, req.params.itemId);
-    res.json({ success: true, message: 'Inventory unassigned' });
-  }));
-
   router.post('/:siteId/inventory/:itemId/move', asyncHandler(async (req: any, res: any) => {
     const m = loadModel(store);
     requireItemAt(m, requireSite(m, req.params.siteId), req.params.itemId);
@@ -194,5 +175,5 @@ export function createSiteRoutes(store: CanonicalStore): express.Router {
     res.json({ success: true, message: 'Inventory moved' });
   }));
 
-  return notYet(router);
+  return router;
 }

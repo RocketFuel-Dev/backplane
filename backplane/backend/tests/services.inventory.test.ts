@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addInventory, assignInventory, moveInventory, setItemStatus, unassignInventory } from '../src/services/inventory';
+import { addInventory, assignInventory, moveInventory, setItemStatus } from '../src/services/inventory';
 import { assignPort, setConnectionStatus, unassignPort } from '../src/services/patchMatrix';
 import { inventoryItemsAt, siteInventoryItems } from '../src/views/sites';
 import { withWorld, type World } from './fixtures/world';
@@ -69,9 +69,6 @@ test('assigning to a connection: one transceiver, adapter and cable each; a repl
   addInventory(w.store, { type: 'transceiver', model: 'QSFP-100G-LR4', serial_number: 'T-AAA-2' }, 'AAA-1');
   assignInventory(w.store, 'AAA-1', { connectionInterface: 'Ethernet 1/1', transceiverItemId: item(w, 'AAA-1', 'T-AAA-2').id });
   assert.deepEqual([item(w, 'AAA-1', 'T-AAA-1').status, item(w, 'AAA-1', 'T-AAA-2').status, item(w, 'AAA-1', 'A-AAA-1').status], ['available', 'in-use', 'in-use']);
-  unassignInventory(w.store, item(w, 'AAA-1', 'A-AAA-1').id);
-  assert.equal(item(w, 'AAA-1', 'A-AAA-1').status, 'available');
-  assert.throws(() => unassignInventory(w.store, item(w, 'AAA-1', 'A-AAA-1').id), /not assigned to a connection/);
 }));
 
 test('an item assigned elsewhere, or more cables than are free, is refused; nothing of the change is kept', () => withWorld(w => {
@@ -110,6 +107,14 @@ test('moving an item or cables between the warehouse and sites; an assigned item
   assignInventory(w.store, 'AAA-1', { connectionInterface: 'Ethernet 1/1', transceiverItemId: item(w, 'AAA-1', 'T-AAA-1').id });
   assert.throws(() => moveInventory(w.store, item(w, 'AAA-1', 'T-AAA-1').id, 'AAA-1', { to: 'warehouse' }), /assigned to a connection; unassign it first/);
   assert.throws(() => moveInventory(w.store, item(w, 'BBB-2', 'T-WH-1').id, 'BBB-2', { to: 'BBB-2' }), /already there/);
+}));
+
+test('cables with none left at a location are not listed there; adding the model again brings them back', () => withWorld(w => {
+  const stock = cables(w, null)!;
+  moveInventory(w.store, stock.id, null, { to: 'AAA-1', quantity: stock.total_quantity });
+  assert.equal(cables(w, null), undefined);
+  addInventory(w.store, { type: 'cable', model: stock.model, total_quantity: 2 }, null);
+  assert.deepEqual([cables(w, null)!.id, cables(w, null)!.total_quantity], [stock.id, 2]);
 }));
 
 test('a new database gets its warehouse with the first item added there', () => {

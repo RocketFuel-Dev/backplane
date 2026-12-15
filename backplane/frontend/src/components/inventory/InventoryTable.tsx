@@ -37,8 +37,6 @@ interface InventoryTableProps {
   siteId?: string;
   onEdit?: (item: InventoryItemType) => void;
   onDelete?: (item: InventoryItemType) => void;
-  onAssign?: (item: InventoryItemType) => void;
-  onUnassign?: (item: InventoryItemType) => void;
   onStatusChange?: (item: InventoryItemType, newStatus: 'damaged' | 'retired') => void;
   /** Move to the warehouse or another site. */
   onMove?: (item: InventoryItemType) => void;
@@ -50,8 +48,6 @@ export function InventoryTable({
   siteId,
   onEdit,
   onDelete,
-  onAssign,
-  onUnassign,
   onStatusChange,
   onMove,
   loading = false
@@ -255,19 +251,6 @@ export function InventoryTable({
                         <Edit className="h-3 w-3" />
                       </Button>
                     )}
-                    {onAssign && siteId && (
-                      (item.type === 'cable' ? (item.available_quantity || 0) > 0 : item.status === 'available') && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => onAssign(item)}
-                          className="h-8 w-8 p-0"
-                          title="Assign to connection"
-                        >
-                          <CheckCircle className="h-3 w-3" />
-                        </Button>
-                      )
-                    )}
                     {onMove && (item.type === 'cable' ? (item.available_quantity || 0) > 0 : item.status === 'available' || item.status === 'damaged' || item.status === 'retired') && (
                       <Button
                         variant="ghost"
@@ -277,18 +260,6 @@ export function InventoryTable({
                         title={siteId ? 'Move to the warehouse or another site' : 'Move to a site'}
                       >
                         <ArrowRightLeft className="h-3 w-3" />
-                      </Button>
-                    )}
-                    {/* Unassign is disabled - use Patch Matrix status change instead */}
-                    {item.assigned_to && false && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => onUnassign?.(item)}
-                        className="h-8 w-8 p-0"
-                        title="Unassign from connection"
-                      >
-                        <Cable className="h-3 w-3" />
                       </Button>
                     )}
                     {onDelete && (

@@ -1,6 +1,5 @@
 import express from 'express';
 import type { CanonicalStore } from '../canonical/store';
-import { notYet } from './notYet';
 import { asyncHandler } from '../middleware/errorHandlers';
 import { loadModel } from '../views/model';
 import { requireSite } from './sites';
@@ -30,5 +29,5 @@ export function createConnectionRoutes(store: CanonicalStore): express.Router {
     res.json({ success: true, data: { siteId: req.params.siteId, interface: iface, status, previousStatus: before?.status ?? null, unassignmentPerformed,
       message: unassignmentPerformed ? `Connection status updated to "${status}" and inventory unassigned` : 'Connection status updated successfully' } });
   }));
-  return notYet(router);
+  return router;
 }

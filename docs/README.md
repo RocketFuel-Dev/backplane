@@ -5,10 +5,10 @@ Start with [architecture.md](architecture.md), then read the page for the part y
 | Page | Covers |
 |---|---|
 | [architecture.md](architecture.md) | The modules, how a request flows, the main concepts and the design decisions |
-| [data-model.md](data-model.md) | The SQLite model, changes and the change log, migrations, archiving |
-| [documents.md](documents.md) | Configs, installation and staging runbooks, LOAs: inputs, rendering, history |
+| [data-model.md](data-model.md) | The SQLite model: its tables, changes and the change log, migrations, and the rules it keeps |
+| [documents.md](documents.md) | Configs, installation and staging runbooks, LOAs: inputs, rendering, history, scopes, changing a template |
 | [configuration.md](configuration.md) | Environment variables and files |
-| [deployment.md](deployment.md) | Running it in production, with or without Docker; the LOA logo; backups |
+| [deployment.md](deployment.md) | Running it in production, with or without Docker; reaching it; small servers and an AWS Lightsail example; the LOA logo; backups and upgrades |
 | [security.md](security.md) | Secrets, encryption, and the lack of authentication |
 | [development.md](development.md) | Setup, `scripts/dev.sh`, running it locally, tests, demo data, troubleshooting |
 

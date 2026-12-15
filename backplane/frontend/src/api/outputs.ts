@@ -10,7 +10,7 @@ export interface OutputGeneration {
   id: string; kind: OutputKind; siteId: string; siteName: string; circuitId?: string; scope?: string
   formats: OutputFormat[]; status: OutputStatus; createdAt: string; completedAt: string | null
   issues: OutputIssue[]; sourceVersion: number | null; templateVersion: string; profileVersion: string | null
-  error?: { code: string; message: string }; files: OutputFile[]; layers?: string[]; sections?: string[]
+  error?: { code: string; message: string }; files: OutputFile[]; sections?: string[]
 }
 export interface OutputPage { items: OutputGeneration[]; nextCursor: string | null }
 export interface CapabilityChoice { id: string; label: string; eligible: boolean; blockers: string[] }
@@ -151,15 +151,14 @@ const parseGeneration = (value: unknown): OutputGeneration | null => {
       const parsed = ownRecord(item.error); if (!parsed || !text(parsed.code) || !text(parsed.message)) return null
       error = { code: parsed.code as string, message: parsed.message as string }
     }
-    const layers = Object.prototype.hasOwnProperty.call(item, 'layers') ? strings(item.layers) : undefined
     const sections = Object.prototype.hasOwnProperty.call(item, 'sections') ? strings(item.sections) : undefined
-    if (layers === null || sections === null) return null
+    if (sections === null) return null
     return { id: item.id as string, kind, siteId: item.siteId as string, siteName: item.siteName as string,
       ...(typeof item.circuitId === 'string' ? { circuitId: item.circuitId } : {}), ...(typeof item.scope === 'string' ? { scope: item.scope } : {}),
       formats: outputFormats, status, createdAt: item.createdAt as string, completedAt: item.completedAt as string | null,
       issues, sourceVersion: item.sourceVersion as number | null, templateVersion: item.templateVersion as string,
       profileVersion: item.profileVersion as string | null, ...(error ? { error } : {}), files,
-      ...(layers ? { layers } : {}), ...(sections ? { sections } : {}) }
+      ...(sections ? { sections } : {}) }
   } catch { return null }
 }
 

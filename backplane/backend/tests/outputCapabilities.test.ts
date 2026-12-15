@@ -37,20 +37,21 @@ test('capabilities resolve public code to canonical ID and expose exact selected
   assert.equal(response.status, 200); assert.equal(body.data.site.id, siteId); assert.equal(body.data.site.code, 'AAA-1');
   assert.deepEqual(body.data.config, { formats: ['txt'], eligible: true, blockers: [] });
   assert.deepEqual(body.data.installation.formats, ['html', 'pdf', 'markdown']);
-  assert.deepEqual(body.data.installation.layers.map((x: any) => x.id), ['rack', 'patching', 'configuration', 'verification']);
+  assert.equal('layers' in body.data.installation, false);
   // The old Runbooks dialog's scopes and sections (the legacy GET /runbooks/scopes and /runbooks/sections).
   assert.deepEqual(body.data.installation.scopes.map((x: any) => x.id), ['installation-full', 'rack-and-stack', 'rack-and-dia', 'patching',
     'configuration', 'verification', 'physical-only', 'network-only', 'installation-custom']);
   assert.equal(body.data.installation.scopes.find((x: any) => x.id === 'installation-custom').connectionSelection, 'by-section');
   assert.equal(body.data.installation.scopes.find((x: any) => x.id === 'rack-and-dia').connectionSelection, 'one-or-more');
   assert.deepEqual(body.data.installation.sections.filter((x: any) => x.requiresConnections).map((x: any) => x.id), ['patch-matrix-partial', 'connectivity-testing']);
-  assert.deepEqual(body.data.staging.scopes.map((x: any) => x.id), ['staging-full', 'staging-minimal', 'staging-config-only', 'staging-with-shipment',
+  assert.deepEqual(body.data.staging.scopes.map((x: any) => x.id), ['staging-full', 'staging-minimal', 'staging-config-only',
     'staging-eos-update', 'staging-custom']);
+  assert.equal(body.data.staging.sections.some((x: any) => x.id === 'shipment-bom'), false);
   assert.equal(body.data.installation.connections[0].id, 'connection-a');
-  assert.doesNotThrow(() => renderInstallationRunbook(view, { scope: 'installation-custom', layers: ['rack'], generatedAt: '2026-10-14T00:00:00.000Z' }));
-  assert.throws(() => renderInstallationRunbook(view, { scope: 'installation-custom', layers: ['patching'], generatedAt: '2026-10-14T00:00:00.000Z' }),
+  assert.doesNotThrow(() => renderInstallationRunbook(view, { scope: 'installation-custom', sections: ['rack-diagram'], generatedAt: '2026-10-14T00:00:00.000Z' }));
+  assert.throws(() => renderInstallationRunbook(view, { scope: 'installation-custom', sections: ['patch-matrix-partial'], generatedAt: '2026-10-14T00:00:00.000Z' }),
     (error: unknown) => error instanceof InstallationRunbookError && error.code === 'INVALID_SELECTION');
-  assert.doesNotThrow(() => renderInstallationRunbook(view, { scope: 'installation-custom', layers: ['patching'], connectionIds: ['connection-a'], generatedAt: '2026-10-14T00:00:00.000Z' }));
+  assert.doesNotThrow(() => renderInstallationRunbook(view, { scope: 'installation-custom', sections: ['patch-matrix-partial'], connectionIds: ['connection-a'], generatedAt: '2026-10-14T00:00:00.000Z' }));
   assert.equal(body.data.loa.circuits[0].id, 'circuit-a'); assert.deepEqual(body.data.loa.circuits[0].blockers, []);
   assert.equal(store.changeLog().length, before, 'read-only endpoint must not write');
 });

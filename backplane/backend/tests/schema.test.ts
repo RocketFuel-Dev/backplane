@@ -25,7 +25,7 @@ test('a new database gets the combined schema followed by output history version
   buildInto(file);
   const db = new DatabaseSync(file);
   try {
-    assert.deepEqual(db.prepare('SELECT version FROM schema_migrations').all().map(r => r.version), [19, 20, 21, 22, 23, 24, 25]);
+    assert.deepEqual(db.prepare('SELECT version FROM schema_migrations').all().map(r => r.version), [19, 20, 21, 22, 23, 24, 25, 26, 27]);
     assert.ok(!columns(db, 'legacy_records').length && !columns(db, 'import_source').length, 'no import tables');
     assert.ok(columns(db, 'output_generations').length);
     assert.ok(columns(db, 'output_files').length);
@@ -68,7 +68,7 @@ test('a database from before the combined schema, or newer than the app, is refu
   assert.throws(() => new CanonicalStore(old), /from before the combined schema/);
   const newer = path.join(dir, 'newer.sqlite');
   new CanonicalStore(newer).close();
-  const n = new DatabaseSync(newer); n.exec("INSERT INTO schema_migrations VALUES (26, 'future')"); n.close();
+  const n = new DatabaseSync(newer); n.exec("INSERT INTO schema_migrations VALUES (28, 'future')"); n.close();
   assert.throws(() => new CanonicalStore(newer), /newer than this application/);
 }));
 
@@ -76,7 +76,7 @@ test('migration 25 drops the tables the legacy import kept', () => withDir(dir =
   const file = path.join(dir, 'app.sqlite');
   buildInto(file);
   const before = new DatabaseSync(file);
-  before.exec(`DELETE FROM schema_migrations WHERE version = 25;
+  before.exec(`DELETE FROM schema_migrations WHERE version >= 25;
     CREATE TABLE legacy_records (source_path TEXT PRIMARY KEY, raw_json TEXT NOT NULL);
     CREATE TABLE import_source (id INTEGER PRIMARY KEY, source_sha256 TEXT)`);
   before.close();
@@ -84,7 +84,62 @@ test('migration 25 drops the tables the legacy import kept', () => withDir(dir =
   const db = new DatabaseSync(file);
   try {
     assert.deepEqual([columns(db, 'legacy_records'), columns(db, 'import_source')], [[], []]);
-    assert.equal(db.prepare('SELECT max(version) AS v FROM schema_migrations').get()!.v, 25);
+    assert.equal(db.prepare('SELECT max(version) AS v FROM schema_migrations').get()!.v, 27);
+  } finally { db.close(); }
+}));
+
+test('migration 26 rewrites stored runbook options without layers or the shipment preset', () => withDir(dir => {
+  const file = path.join(dir, 'app.sqlite');
+  buildInto(file);
+  const before = new DatabaseSync(file);
+  before.exec('DELETE FROM schema_migrations WHERE version >= 26');
+  const insert = before.prepare(`INSERT INTO output_generations
+    (id, kind, site_id, site_name, scope, requested_formats, options, status, issues, issues_sha256, error_code, error_message,
+     source_version, template_version, created_at, completed_at, updated_at)
+    VALUES (?, ?, 'site-a', 'Site A', ?, '["html"]', ?, 'failed', '[]',
+      '4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945', 'GENERATION_FAILED', ?, 5, ?,
+      ?, ?, ?)`);
+  const at = (n: number) => `2026-10-14T00:00:0${n}.000Z`;
+  const rows: [string, 'installation' | 'staging', string, object][] = [
+    ['preset', 'installation', 'rack-and-stack', { scope: 'rack-and-stack', layers: ['rack'] }],
+    ['by-layers', 'installation', 'installation-custom', { scope: 'installation-custom', layers: ['verification', 'rack'] }],
+    ['shipment', 'staging', 'staging-with-shipment', { scope: 'staging-with-shipment' }],
+    ['custom', 'staging', 'staging-custom', { scope: 'staging-custom', sections: ['console-setup', 'shipment-bom'] }],
+  ];
+  rows.forEach(([id, kind, scope, options], n) => insert.run(id, kind, scope, JSON.stringify(options),
+    `${kind[0]!.toUpperCase()}${kind.slice(1)} output generation failed`, `${kind}@1`, at(n), at(n), at(n)));
+  before.close();
+  const store = new CanonicalStore(file);
+  try {
+    const stored = Object.fromEntries(store.outputGenerations(undefined, 50, undefined).items.map(g => [g.id, { scope: g.scope, options: g.options }]));
+    assert.deepEqual(stored, {
+      preset: { scope: 'rack-and-stack', options: { scope: 'rack-and-stack' } },
+      'by-layers': { scope: 'installation-custom', options: { scope: 'installation-custom', sections: ['rack-diagram', 'physical-installation',
+        'power-installation', 'environmental-checks', 'connectivity-testing', 'management-access', 'verification-commands'] } },
+      shipment: { scope: 'staging-custom', options: { scope: 'staging-custom', sections: ['console-setup', 'hardware-verification', 'eos-management',
+        'production-config-deployment', 'config-backup-usb', 'staging-verification'] } },
+      custom: { scope: 'staging-custom', options: { scope: 'staging-custom', sections: ['console-setup'] } },
+    });
+  } finally { store.close(); }
+}));
+
+test('migration 27 drops the login method setting and keeps the other device settings', () => withDir(dir => {
+  const file = path.join(dir, 'app.sqlite');
+  buildInto(file);
+  const before = new DatabaseSync(file);
+  before.exec(`DELETE FROM schema_migrations WHERE version = 27;
+    ALTER TABLE device_settings ADD COLUMN authentication_method TEXT;
+    INSERT OR IGNORE INTO device_settings (id) VALUES (1);
+    UPDATE device_settings SET authentication_method = 'local', snmp_view_name = 'MONITOR'`);
+  before.close();
+  const store = new CanonicalStore(file);
+  try {
+    assert.equal(store.snapshot().deviceSettings.details.snmpViewName, 'MONITOR');
+  } finally { store.close(); }
+  const db = new DatabaseSync(file);
+  try {
+    assert.equal(columns(db, 'device_settings').includes('authentication_method'), false);
+    assert.equal(db.prepare('SELECT max(version) AS v FROM schema_migrations').get()!.v, 27);
   } finally { db.close(); }
 }));
 

@@ -15,17 +15,17 @@ import { connectionDetails as connectionDetailStore, readDnsServers, readExtraPr
 import { SCHEMA_VERSION, createSchema } from './schema';
 import { migrateImportedFields, migrateDropImportTables } from './imported-fields';
 import { migratePartNumbers } from './inventory-store';
-import { migrateRunbookContact } from './settings-store';
+import { migrateDropLoginMethod, migrateRunbookContact } from './settings-store';
 import type { SealedSecret } from '../secrets/crypto';
 import {
   deleteOutputFile, failOutputGeneration, finalizeOutputGeneration, getOutputFile, getOutputGeneration,
-  insertFailedOutputGeneration, insertOutputGeneration, listOutputGenerations, migrateMarkdownFiles, migrateOutputHistory, outputFileIsIntact,
+  insertFailedOutputGeneration, insertOutputGeneration, listOutputGenerations, migrateDropLayersAndShipment, migrateMarkdownFiles, migrateOutputHistory, outputFileIsIntact,
   recoverPendingOutputGenerations, type OutputFileInput, type OutputGenerationInput,
   type FailedOutputGenerationInput, type OutputGenerationRecord, type OutputGenerationPage, type OutputFileRecord,
 } from './output-history';
 
 /** Migrations after the combined schema, as [version, migrate]; the next number follows the last one here. */
-const MIGRATIONS: [number, (db: DatabaseSync) => void][] = [[20, migrateOutputHistory], [21, migrateImportedFields], [22, migrateMarkdownFiles], [23, migratePartNumbers], [24, migrateRunbookContact], [25, migrateDropImportTables]];
+const MIGRATIONS: [number, (db: DatabaseSync) => void][] = [[20, migrateOutputHistory], [21, migrateImportedFields], [22, migrateMarkdownFiles], [23, migratePartNumbers], [24, migrateRunbookContact], [25, migrateDropImportTables], [26, migrateDropLayersAndShipment], [27, migrateDropLoginMethod]];
 
 /** One change in progress: the database, and the change-log entry its rows refer to (inventory movements do). */
 export interface Tx { readonly db: DatabaseSync; readonly changeId: string }

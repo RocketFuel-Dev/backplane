@@ -108,8 +108,8 @@ Interfaces, routes and management paths keep their IDs for good, and a removed o
 ### Settings
 
 Settings apply to every switch and are edited on the Settings page: the organisation's details (for LOAs and
-runbooks), device login accounts, the management allowlist, SNMP and syslog. A device can override an account,
-leave it out or add one of its own. The allowlist, SNMP and syslog each have an "Include in generated configs"
+runbooks), device login accounts, the management allowlist, SNMP and syslog. The model also lets a device
+override an account, leave it out or add one of its own, though no screen edits that yet. The allowlist, SNMP and syslog each have an "Include in generated configs"
 switch. Passwords and SNMP secrets are stored encrypted, by name, and never returned by the API.
 
 ## Design decisions

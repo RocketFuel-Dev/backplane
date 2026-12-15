@@ -116,13 +116,12 @@ const ISSUE_CATEGORIES = new Set(['missing-data', 'path-diagnostic', 'missing-va
 // The old Runbooks dialog's scopes and sections (renderInstallationRunbook, renderStagingRunbook).
 const INSTALLATION_SCOPES = new Set(['installation-full', 'rack-and-stack', 'rack-and-dia', 'patching', 'configuration', 'verification',
   'physical-only', 'network-only', 'installation-custom']);
-const INSTALLATION_LAYERS = new Set(['rack', 'patching', 'configuration', 'verification']);
 const INSTALLATION_SECTIONS = new Set(['rack-diagram', 'physical-installation', 'power-installation', 'environmental-checks',
   'patch-matrix-full', 'patch-matrix-partial', 'installation-console-setup', 'network-config-overview', 'configuration-deployment',
   'connectivity-testing', 'management-access', 'verification-commands', 'appendix-config', 'inventory-verification']);
-const STAGING_SCOPES = new Set(['staging-full', 'staging-minimal', 'staging-config-only', 'staging-with-shipment', 'staging-eos-update', 'staging-custom']);
+const STAGING_SCOPES = new Set(['staging-full', 'staging-minimal', 'staging-config-only', 'staging-eos-update', 'staging-custom']);
 const STAGING_SECTIONS = new Set([
-  'staging-overview', 'console-setup', 'hardware-verification', 'shipment-bom', 'cable-inventory-testing', 'eos-management',
+  'staging-overview', 'console-setup', 'hardware-verification', 'cable-inventory-testing', 'eos-management',
   'production-config-deployment', 'config-backup-usb', 'staging-verification', 'installation-handoff', 'staging-signoff', 'inventory-verification',
 ]);
 const DIAGNOSTIC_REASONS = new Set([
@@ -345,6 +344,43 @@ export function migrateOutputHistory(db: DatabaseSync): void {
 }
 
 /** Migration 22: runbooks are also kept as Markdown. SQLite can't change a CHECK, so the files table is rebuilt. */
+/**
+ * Migration 26: the installation runbook's layers and the staging shipment preset are gone. Stored options lose
+ * `layers` (a custom runbook asked for by layers keeps the sections they stood for), the shipment preset becomes a
+ * custom staging runbook of the sections it rendered, and the shipment bill of materials, which never rendered,
+ * leaves stored section lists.
+ */
+export function migrateDropLayersAndShipment(db: DatabaseSync): void {
+  const order = ['rack-diagram', 'physical-installation', 'power-installation', 'environmental-checks', 'patch-matrix-full',
+    'patch-matrix-partial', 'installation-console-setup', 'network-config-overview', 'configuration-deployment',
+    'connectivity-testing', 'management-access', 'inventory-verification', 'verification-commands', 'appendix-config'];
+  const layers: Record<string, string[]> = {
+    rack: ['rack-diagram', 'physical-installation', 'power-installation', 'environmental-checks'],
+    patching: ['patch-matrix-partial'],
+    configuration: ['installation-console-setup', 'network-config-overview', 'configuration-deployment', 'appendix-config'],
+    verification: ['connectivity-testing', 'verification-commands', 'management-access'],
+  };
+  const shipmentPreset = ['console-setup', 'hardware-verification', 'eos-management', 'production-config-deployment',
+    'config-backup-usb', 'staging-verification'];
+  const update = db.prepare('UPDATE output_generations SET scope = ?, options = ? WHERE id = ?');
+  for (const row of db.prepare("SELECT id, kind, scope, options FROM output_generations WHERE kind IN ('installation', 'staging')").all()) {
+    const options = JSON.parse(String(row.options)) as Record<string, unknown>;
+    let scope = row.scope === null ? null : String(row.scope);
+    if (row.kind === 'installation' && 'layers' in options) {
+      if (scope === 'installation-custom' && !Array.isArray(options.sections) && Array.isArray(options.layers)) {
+        const picked = new Set((options.layers as string[]).flatMap(layer => layers[layer] ?? []));
+        options.sections = order.filter(section => picked.has(section));
+      }
+      delete options.layers;
+    }
+    if (row.kind === 'staging') {
+      if (scope === 'staging-with-shipment') { scope = 'staging-custom'; options.scope = scope; options.sections = shipmentPreset; }
+      if (Array.isArray(options.sections)) options.sections = (options.sections as string[]).filter(section => section !== 'shipment-bom');
+    }
+    update.run(scope, JSON.stringify(options), String(row.id));
+  }
+}
+
 export function migrateMarkdownFiles(db: DatabaseSync): void {
   db.exec(`
     CREATE TABLE output_files_v22 (
@@ -380,9 +416,9 @@ function validOptions(kind: OutputKind, scope: string | null, circuitId: string 
   if (deviceId !== undefined && (typeof deviceId !== 'string' || deviceId === '')) return false;
   if (kind === 'config') return exact(value, []);
   if (kind === 'installation') {
-    const keys = Object.keys(value); const allowed = new Set(['scope', 'layers', 'sections', 'connectionIds']);
+    const keys = Object.keys(value); const allowed = new Set(['scope', 'sections', 'connectionIds']);
     return keys.every(key => allowed.has(key)) && value.scope === scope && INSTALLATION_SCOPES.has(String(value.scope)) &&
-      (value.layers === undefined || uniqueStrings(value.layers, INSTALLATION_LAYERS)) && (value.sections === undefined || uniqueStrings(value.sections, INSTALLATION_SECTIONS)) &&
+      (value.sections === undefined || uniqueStrings(value.sections, INSTALLATION_SECTIONS)) &&
       (value.connectionIds === undefined || uniqueStrings(value.connectionIds) && value.connectionIds.length > 0);
   }
   return Object.keys(value).every(key => ['scope', 'sections'].includes(key)) && value.scope === scope && STAGING_SCOPES.has(String(value.scope)) &&

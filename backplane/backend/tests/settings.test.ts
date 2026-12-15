@@ -32,7 +32,7 @@ const deployment: Deployment = {
       { username: 'admin', privilege_level: 15, role: 'network-admin', description: 'Admin', hash: `$6$salt$${'a'.repeat(86)}` },
       { username: 'ops', privilege_level: 7, role: 'operator', description: 'Ops' },
     ],
-    deviceSettings: { allowlistIncluded: true, authenticationMethod: 'local' },
+    deviceSettings: { allowlistIncluded: true },
   },
   sites: [
     site('AAA-1', 'AAA', { ports: 2, devices: [{ kind: 'switch', hostname: 'SW-AAA', serial: 'SN-A', model: 'Arista 7280CR3A-32S' }] }),
@@ -71,7 +71,7 @@ test('the settings screens fill company details, device settings, lists, account
       runbookContact: null,
     });
     const d = s.deviceSettings;
-    assert.deepEqual([d.details.authenticationMethod, d.details.snmpViewName, d.details.snmpGroupName, d.details.syslogFormat], ['local', 'MONITOR', 'NMS', 'rfc5424']);
+    assert.deepEqual([d.details.snmpViewName, d.details.snmpGroupName, d.details.syslogFormat], ['MONITOR', 'NMS', 'rfc5424']);
     assert.deepEqual([d.allowlistIncluded, d.snmpIncluded, d.syslogIncluded], [true, true, false]);
     assert.deepEqual(d.allowlist, [{ ip: '198.51.100.1', description: 'NOC' }]);
     assert.deepEqual(d.syslogHosts, [{ hostname: 'logs.example.com', port: 5140, protocol: 'tcp', description: 'Logs' }]);

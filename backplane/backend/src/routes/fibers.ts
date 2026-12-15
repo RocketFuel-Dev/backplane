@@ -7,7 +7,6 @@ import { circuitId as resolveCircuit, loadModel, siteId as resolveSite, type Mod
 import { activeCircuitIds, fiberDeployment, fiberListItem } from '../views/fibers';
 import { sitePatches, siteCircuitIds } from '../views/sites';
 import { paginate } from '../views/list';
-import { notYet } from './notYet';
 import { archiveFiber, createFiber, updateFiber } from '../services/fibers';
 
 export function requireCircuit(m: Model, code: string): string {
@@ -86,5 +85,5 @@ export function createFiberRoutes(store: CanonicalStore): express.Router {
     res.json({ success: true, message: 'Fiber archived' });
   }));
 
-  return notYet(router);
+  return router;
 }

@@ -1,46 +1,6 @@
-// Re-export types from shared directory
+// Types from the shared directory that the screens import from here
 export type {
   SiteDeploymentType as SiteDeployment,
   FiberDeploymentType as FiberDeployment,
-  ConnectionType as Connection,
-  PatchMatrixType as PatchMatrix,
-  SiteStatusType as SiteStatus,
-  ConnectionTypeType as ConnectionType,
-  FiberTypeType as FiberType,
-  IpConfigType as IpConfig,
-  FiberEndpointType as FiberEndpoint,
-  CircuitInfoType as CircuitInfo,
-  FiberMetadataType as FiberMetadata,
-  CompanyInformation,
-  PowerManagement,
-  ConnectionRelationship,
-  NetworkConfigType as NetworkConfig,
-  SiteMetadataType as SiteMetadata,
-  DeviceInfoType as DeviceInfo,
   SiteDeviceType as SiteDevice,
-  FacilityInfo,
-} from '../../../shared/types';
-
-// Re-export API and UI types
-export type {
-  ApiResponse,
-  PaginatedResponse,
-  SiteListItem,
-  FiberListItem,
-  ConnectionSummary,
-  NetworkNode,
-  NetworkEdge,
-  ValidationErrors,
-  RunbookRequest,
-  RunbookGeneration,
-  RunbookHistory,
-  FilterOptions,
-  SystemStats,
-  SiteSearchParams,
-  FiberSearchParams,
-  LOAGeneration,
-  LOARequest,
-  LOAHistory,
-  PowerManagementUpdate,
-  PartnerRelationshipUpdate,
 } from '../../../shared/types';

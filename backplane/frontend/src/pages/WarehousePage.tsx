@@ -134,7 +134,7 @@ export const WarehousePage: React.FC = () => {
             <CardContent>
               <InventoryTable
                 items={inventory || []}
-                siteId={undefined} // No siteId = warehouse, no assign/unassign buttons
+                siteId={undefined} // No siteId = warehouse: no Assigned To column
                 loading={inventoryLoading}
                 onStatusChange={handleInventoryStatusChange}
                 onMove={setMoving}

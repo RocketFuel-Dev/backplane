@@ -402,7 +402,8 @@ export function inventoryItemsAt(m: Model, locationId: string): Record<string, R
     entries.push([arrival(m.asset.get(asset.id)?.importPosition, moved), asset.id, entry]);
   }
   for (const balance of m.s.bulkStockBalances) {
-    if (balance.locationId !== locationId) continue;
+    // A cable model with none left here (all moved away) isn't listed.
+    if (balance.locationId !== locationId || balance.quantity === 0) continue;
     const stock = m.s.bulkStocks.find(x => x.id === balance.stockId);
     const pm = m.s.partModels.find(p => p.id === stock?.partModelId);
     const extra = stock ? m.partModel.get(stock.partModelId) : undefined;

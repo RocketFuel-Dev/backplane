@@ -4,7 +4,6 @@ import {
   useSite, 
   useSiteFibers, 
   useSiteInventory, 
-  useUnassignInventory, 
   useUpdateInventoryStatus, 
   useMoveInventory,
   useDisconnectPort,
@@ -62,7 +61,6 @@ export function SiteDetailPage() {
 
   
   // Mutations for inventory and port operations
-  const unassignInventoryMutation = useUnassignInventory()
   const updateInventoryStatusMutation = useUpdateInventoryStatus()
   const moveInventoryMutation = useMoveInventory()
   const disconnectPortMutation = useDisconnectPort()
@@ -129,35 +127,6 @@ export function SiteDetailPage() {
       toast({
         title: 'Error',
         description: `Disconnect failed: ${error.message}`,
-        variant: 'destructive',
-      })
-    }
-  }
-
-  // Inventory assignment handlers
-  const handleAssignInventory = async (_item: any) => {
-    if (!site) return;
-    
-    // Show a message that they should assign from the connection status instead
-    alert('To assign inventory, please go to the Patch Matrix tab and change the connection status to "Installed". You will be prompted to select compatible inventory items.')
-  }
-
-  const handleUnassignInventory = async (item: any) => {
-    if (!site) return;
-    try {
-      await unassignInventoryMutation.mutateAsync({
-        siteId: site.id,
-        itemId: item.id,
-      })
-
-      toast({
-        title: 'Success',
-        description: 'Inventory unassigned from connection',
-      })
-    } catch (error: any) {
-      toast({
-        title: 'Error',
-        description: `Unassignment failed: ${error.message}`,
         variant: 'destructive',
       })
     }
@@ -933,8 +902,6 @@ export function SiteDetailPage() {
             items={inventory || []}
             siteId={id!}
             loading={inventoryLoading}
-            onAssign={handleAssignInventory}
-            onUnassign={handleUnassignInventory}
             onStatusChange={handleStatusChange}
             onMove={setMoving}
           />

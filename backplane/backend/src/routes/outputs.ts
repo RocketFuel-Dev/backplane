@@ -8,9 +8,9 @@ import { buildSiteOutputView } from '../outputs/buildSiteOutputView';
 import { loadModel } from '../views/model';
 import { siteDevices } from '../views/sites';
 import { renderProductionConfig } from '../outputs/renderProductionConfig';
-import { InstallationRunbookError, type InstallationLayer } from '../outputs/renderInstallationRunbook';
+import { InstallationRunbookError } from '../outputs/renderInstallationRunbook';
 import {
-  INSTALLATION_SCOPES, INSTALLATION_SECTIONS, SECTIONS_NEEDING_CONNECTIONS, isInstallationScope, layersOf,
+  INSTALLATION_SCOPES, INSTALLATION_SECTIONS, SECTIONS_NEEDING_CONNECTIONS, isInstallationScope,
   renderInstallationRunbook, resolveInstallationSections, type InstallationRunbookOptions, type InstallationScope,
 } from '../outputs/renderInstallationRunbook';
 import { InstallationRunbookPdfError, renderInstallationRunbookPdf } from '../outputs/renderInstallationRunbookPdf';
@@ -42,8 +42,6 @@ export interface OutputRouteDependencies {
 
 const formatOrder: readonly OutputFormat[] = ['html', 'pdf', 'markdown'];
 const formats = new Set<string>(formatOrder);
-const installationLayerOrder: readonly InstallationLayer[] = ['rack', 'patching', 'configuration', 'verification'];
-const installationLayers = new Set<InstallationLayer>(installationLayerOrder);
 const ownObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
 const stringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string');
@@ -77,8 +75,7 @@ const publicGeneration = (generation: OutputGenerationRecord) => ({
   id: generation.id, kind: generation.kind, siteId: generation.siteId, siteName: generation.siteName,
   ...(generation.circuitId === null ? {} : { circuitId: generation.circuitId }),
   ...(generation.scope === null ? {} : { scope: generation.scope }),
-  ...(generation.kind === 'installation' && Array.isArray(generation.options.layers) ? { layers: generation.options.layers } : {}),
-  ...(generation.kind === 'staging' && Array.isArray(generation.options.sections) ? { sections: generation.options.sections } : {}),
+  ...(generation.kind !== 'config' && generation.kind !== 'loa' && Array.isArray(generation.options.sections) ? { sections: generation.options.sections } : {}),
   formats: generation.formats, status: generation.status, createdAt: generation.createdAt,
   completedAt: generation.completedAt, issues: generation.issues, sourceVersion: generation.sourceVersion,
   templateVersion: generation.templateVersion, profileVersion: generation.profileVersion,
@@ -155,13 +152,12 @@ export function createOutputRoutes(store: CanonicalStore, dependencies: OutputRo
       return resolve ? Buffer.from(fillSecrets(text, refs, resolve, artifact.format === 'html' ? esc : undefined)) : artifact.content;
     }
     if (generation.kind !== 'installation' && generation.kind !== 'staging') return artifact.content;
-    // The options as asked for: history also records the sections and layers a preset scope resolved to.
+    // The options as asked for: a custom runbook's sections, and the connections ticked.
     const stored = generation.options;
     const custom = stored.scope === 'installation-custom' || stored.scope === 'staging-custom';
     const common = { generatedAt: generation.createdAt, ...(custom && Array.isArray(stored.sections) ? { sections: stored.sections as string[] } : {}) };
     const rendered = generation.kind === 'installation'
       ? renderInstallationRunbook(source, { ...common, scope: stored.scope as InstallationScope,
-        ...(custom && !Array.isArray(stored.sections) && Array.isArray(stored.layers) ? { layers: stored.layers as InstallationLayer[] } : {}),
         ...(Array.isArray(stored.connectionIds) ? { connectionIds: stored.connectionIds as string[] } : {}) })
       : renderStagingRunbook(source, { ...common, scope: stored.scope as StagingScope });
     const resolve = hasSecretMarkers(rendered.html) ? secretResolver() : null;
@@ -176,9 +172,6 @@ export function createOutputRoutes(store: CanonicalStore, dependencies: OutputRo
     view.device?.hardwareProfile === 'arista-7280cr3a-32s-physical@1' &&
     view.device.manufacturer === 'Arista' && view.device.model === '7280CR3A-32S'
       ? [] : ['Production config is available only for an Arista 7280CR3A-32S'];
-  const installationLayerLabels: Record<InstallationLayer, string> = {
-    rack: 'Rack and equipment', patching: 'Patching', configuration: 'Production configuration', verification: 'Verification',
-  };
   // The old Runbooks dialog's names (the legacy GET /runbooks/scopes and /runbooks/sections).
   const installationScopeLabels: Record<InstallationScope, string> = {
     'installation-full': 'Full Installation', 'rack-and-stack': 'Rack and Stack', 'rack-and-dia': 'Rack and Stack + DIA',
@@ -195,11 +188,11 @@ export function createOutputRoutes(store: CanonicalStore, dependencies: OutputRo
   };
   const stagingScopeLabels: Record<StagingScope, string> = {
     'staging-full': 'Full Staging', 'staging-minimal': 'Minimal Staging', 'staging-config-only': 'Config Staging',
-    'staging-with-shipment': 'Staging + Shipment', 'staging-eos-update': 'EOS Update Staging', 'staging-custom': 'Custom Staging',
+    'staging-eos-update': 'EOS Update Staging', 'staging-custom': 'Custom Staging',
   };
   const stagingSectionLabels: Record<typeof STAGING_SECTIONS[number], string> = {
     'staging-overview': 'Staging Overview', 'console-setup': 'Console Setup', 'hardware-verification': 'Hardware Verification',
-    'shipment-bom': 'Shipment BOM', 'cable-inventory-testing': 'Cable Inventory & Testing', 'eos-management': 'EOS Management',
+    'cable-inventory-testing': 'Cable Inventory & Testing', 'eos-management': 'EOS Management',
     'production-config-deployment': 'Production Config', 'config-backup-usb': 'Config Backup', 'staging-verification': 'Staging Verification',
     'installation-handoff': 'Installation Handoff', 'staging-signoff': 'Staging Sign-off', 'inventory-verification': 'Site Inventory Status',
   };
@@ -271,10 +264,6 @@ export function createOutputRoutes(store: CanonicalStore, dependencies: OutputRo
         return { id: connection.id, label: `${connection.panel.panel.name} / ${connection.panel.port.label} → ${connection.terminal.device.name} / ${terminal}`,
           type: connection.connectionType ?? 'unknown', state: connection.state, eligible: blockers.length === 0, blockers };
       });
-      const installationLayers = installationLayerOrder.map(id => {
-        const blockers = id === 'configuration' ? unsupported : [];
-        return { id, label: installationLayerLabels[id], eligible: blockers.length === 0, blockers };
-      });
       const configSections = new Set<string>(['appendix-config', 'production-config-deployment']);
       const installationSections = INSTALLATION_SECTIONS.map(id => {
         const blockers = configSections.has(id) ? [...unsupported] : [];
@@ -305,7 +294,7 @@ export function createOutputRoutes(store: CanonicalStore, dependencies: OutputRo
         switches: (view.devices ?? []).filter(d => d.kind === 'switch').map(d => ({ id: d.deviceId, name: d.name,
           configEligible: configBlockers(configViewBuilder(store, site.id, d.deviceId)).length === 0 })),
         config: { formats: ['txt'], eligible: unsupported.length === 0, blockers: unsupported },
-        installation: { formats: ['html', 'pdf', 'markdown'], layers: installationLayers, sections: installationSections, scopes: installationScopes, connections },
+        installation: { formats: ['html', 'pdf', 'markdown'], sections: installationSections, scopes: installationScopes, connections },
         staging: { formats: ['html', 'pdf', 'markdown'], sections: stagingSections, scopes: stagingScopes },
         loa: { formats: ['pdf'], circuits },
       } });
@@ -348,12 +337,10 @@ export function createOutputRoutes(store: CanonicalStore, dependencies: OutputRo
   });
 
   router.post('/installation', asyncHandler(async (req: express.Request, res: express.Response) => {
-    // The old Runbooks dialog's options: a scope; for installation-custom its sections (or this app's layers); the
-    // connections ticked, by ID.
-    const body: unknown = req.body; const allowed = new Set(['siteId', 'scope', 'formats', 'layers', 'sections', 'connections', 'deviceId']);
+    // The old Runbooks dialog's options: a scope; for installation-custom its sections; the connections ticked, by ID.
+    const body: unknown = req.body; const allowed = new Set(['siteId', 'scope', 'formats', 'sections', 'connections', 'deviceId']);
     if (!ownObject(body) || Object.keys(body).some(key => !allowed.has(key)) || typeof body.siteId !== 'string' || typeof body.scope !== 'string' ||
       !isInstallationScope(body.scope) || !uniqueNonEmptyStringArray(body.formats) || body.formats.some(format => !formats.has(format)) ||
-      (body.layers !== undefined && (!stringArray(body.layers) || body.layers.some(layer => !installationLayers.has(layer as InstallationLayer)))) ||
       (body.sections !== undefined && !uniqueNonEmptyStringArray(body.sections)) ||
       (body.connections !== undefined && !uniqueNonEmptyStringArray(body.connections))) {
       res.status(400).json({ success: false, error: 'INVALID_REQUEST', code: 'INVALID_REQUEST', message: 'Invalid installation output request' }); return;
@@ -363,13 +350,12 @@ export function createOutputRoutes(store: CanonicalStore, dependencies: OutputRo
     const id = randomUUID(); const createdAt = new Date().toISOString(); const scope = body.scope as InstallationScope;
     const requested = formatOrder.filter(format => (body.formats as string[]).includes(format));
     const renderOptions: InstallationRunbookOptions = { scope, generatedAt: createdAt, secretAvailable,
-      ...(body.layers === undefined ? {} : { layers: body.layers as InstallationLayer[] }),
       ...(body.sections === undefined ? {} : { sections: body.sections as string[] }),
       ...(body.connections === undefined ? {} : { connectionIds: body.connections as string[] }) };
     let options: Record<string, unknown> = { scope };
     try {
       const sections = resolveInstallationSections(renderOptions);
-      options = { scope, layers: layersOf(sections), ...(body.sections === undefined ? {} : { sections }),
+      options = { scope, ...(body.sections === undefined ? {} : { sections }),
         ...(body.connections === undefined ? {} : { connectionIds: body.connections }) };
       const chosen = requestedSwitch(body);
       if (!chosen.ok) { invalidSwitch(res); return; }

@@ -1,6 +1,6 @@
 import type { SiteOutputView } from '../../../shared/outputView';
 import { renderHtmlPdf, type PdfBrowserProvider } from './renderHtmlPdf';
-import { type InstallationIssue, type InstallationLayer, type InstallationRunbookResult } from './renderInstallationRunbook';
+import { type InstallationIssue, type InstallationRunbookResult } from './renderInstallationRunbook';
 import { renderInstallationRunbook, type InstallationRunbookOptions } from './renderInstallationRunbook';
 
 export interface InstallationRunbookPdfOptions extends InstallationRunbookOptions {
@@ -11,7 +11,6 @@ export interface InstallationRunbookPdfOptions extends InstallationRunbookOption
 export interface InstallationPdfResult {
   buffer: Buffer;
   fileName: string;
-  layers: InstallationLayer[];
   issues: InstallationIssue[];
 }
 
@@ -37,7 +36,6 @@ export async function renderInstallationRunbookPdf(
     return {
       buffer,
       fileName: rendered.fileName.replace(/\.html$/, '.pdf'),
-      layers: rendered.layers,
       issues: rendered.issues,
     };
   } catch {

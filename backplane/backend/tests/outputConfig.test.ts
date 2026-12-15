@@ -64,7 +64,9 @@ function withViews(
   loadSecretKey(keyFile, { create: true });
   const store = storeWith(sample, path.join(dir, "test.sqlite"), keyFile);
   try {
-    const views = store.snapshot().sites.map((site) => buildSiteOutputView(store, site.id));
+    // By site code: sites are stored by random ID, and the tests take the first site's view.
+    const sites = [...store.snapshot().sites].sort((a, b) => String(a.code).localeCompare(String(b.code)));
+    const views = sites.map((site) => buildSiteOutputView(store, site.id));
     run(views, SAMPLE_SECRETS, store);
   } finally {
     store.close();

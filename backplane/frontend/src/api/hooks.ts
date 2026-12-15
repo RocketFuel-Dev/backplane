@@ -7,7 +7,6 @@ import {
   FiberListItem,
   FiberDeploymentType,
   PaginatedResponse,
-  ConnectionSummary,
   CompanyInformationType,
   NetworkManagementType,
   UserAccountType,
@@ -25,7 +24,6 @@ export const queryKeys = {
     all: ['sites'] as const,
     list: (params: any) => ['sites', 'list', params] as const,
     detail: (id: string) => ['sites', 'detail', id] as const,
-    connections: (id: string) => ['sites', 'connections', id] as const,
     fibers: (id: string) => ['sites', 'fibers', id] as const,
     diaConfig: (id: string) => ['sites', 'dia-config', id] as const,
     inventory: (id: string) => ['sites', 'inventory', id] as const,
@@ -87,20 +85,6 @@ export const useSite = (id: string) => {
       const response = await apiClient.get<SiteDeploymentWithInventoryType>(`/sites/${id}`)
       if (!response.success) {
         throw new Error(response.error || 'Failed to fetch site')
-      }
-      return response.data!
-    },
-    enabled: !!id,
-  })
-}
-
-export const useSiteConnections = (id: string) => {
-  return useQuery({
-    queryKey: queryKeys.sites.connections(id),
-    queryFn: async () => {
-      const response = await apiClient.get<ConnectionSummary[]>(`/sites/${id}/connections`)
-      if (!response.success) {
-        throw new Error(response.error || 'Failed to fetch site connections')
       }
       return response.data!
     },
@@ -562,6 +546,17 @@ export const useSNMPUsers = (): UseQueryResult<SNMPv3UserType[], Error> => {
   });
 };
 
+/** Saves the SNMP view and group names. */
+export const useSaveSNMPNames = (): UseMutationResult<unknown, Error, { view_name: string; group_name: string }> => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data) => apiClient.put('/monitoring/snmp', data).then(res => res.data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.monitoring.snmp.config });
+    },
+  });
+};
+
 export const useCreateSNMPUser = (): UseMutationResult<SNMPv3UserType[], Error, SNMPv3UserType> => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -625,6 +620,24 @@ export const useDeleteSNMPWhitelistIP = (): UseMutationResult<{ ip: string; desc
 // =================================================================================
 
 // Syslog Hosts Hooks
+export const useSyslogConfig = (): UseQueryResult<{ format: string }, Error> => {
+  return useQuery({
+    queryKey: queryKeys.monitoring.syslog.config,
+    queryFn: () => apiClient.get<{ format: string }>('/monitoring/syslog').then(res => res.data!),
+  });
+};
+
+/** Saves the syslog message format. */
+export const useSaveSyslogFormat = (): UseMutationResult<unknown, Error, { format: string }> => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data) => apiClient.put('/monitoring/syslog', data).then(res => res.data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.monitoring.syslog.config });
+    },
+  });
+};
+
 export const useSyslogHosts = (): UseQueryResult<SyslogHostType[], Error> => {
   return useQuery({
     queryKey: queryKeys.monitoring.syslog.hosts,
@@ -910,40 +923,6 @@ export const useAssignInventory = () => {
         queryKey: queryKeys.sites.inventory(variables.siteId)
       })
       // Invalidate warehouse inventory (quantities may have changed)
-      queryClient.invalidateQueries({ 
-        queryKey: queryKeys.warehouse.inventory()
-      })
-    },
-  })
-}
-
-export const useUnassignInventory = () => {
-  const queryClient = useQueryClient()
-  
-  return useMutation({
-    mutationFn: async ({
-      siteId,
-      itemId,
-    }: {
-      siteId: string
-      itemId: string
-    }) => {
-      const response = await apiClient.delete(`/sites/${siteId}/inventory/${itemId}/unassign`)
-      if (!response.success) {
-        throw new Error(response.error || 'Failed to unassign inventory')
-      }
-      return response.data!
-    },
-    onSuccess: (_data, variables) => {
-      // Invalidate site detail
-      queryClient.invalidateQueries({ 
-        queryKey: queryKeys.sites.detail(variables.siteId)
-      })
-      // Invalidate site inventory
-      queryClient.invalidateQueries({ 
-        queryKey: queryKeys.sites.inventory(variables.siteId)
-      })
-      // Invalidate warehouse inventory
       queryClient.invalidateQueries({ 
         queryKey: queryKeys.warehouse.inventory()
       })

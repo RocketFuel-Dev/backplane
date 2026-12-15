@@ -24,7 +24,7 @@ transaction scripts over plain domain functions).
 Edit conflicts: the site and fiber forms send the revision they loaded and their services refuse a stale one;
 everything else is last-write-wins.
 
-Requires Node >= 22.13 for the built-in `node:sqlite` (it prints an experimental API warning).
+Needs Node 24.22 or later for the built-in `node:sqlite`.
 
 Tests use disposable file-backed or in-memory databases. `tests/fixtures/model.ts` runs a domain function as one
 change; `tests/fixtures/build.ts` builds test data through the services.

@@ -49,7 +49,7 @@ export function syslogConfig(store: CanonicalStore): Raw {
   const d = store.snapshot().deviceSettings;
   return {
     enabled: d.syslogIncluded,
-    format: d.details.syslogFormat ?? 'rfc5424',
+    format: s0(d.details.syslogFormat),
     hosts: d.syslogHosts.map(h => ({ hostname: h.hostname, port: h.port ?? 514, protocol: h.protocol ?? 'udp', ...(h.description ? { description: h.description } : {}) })),
   };
 }

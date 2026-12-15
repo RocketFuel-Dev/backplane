@@ -20,9 +20,6 @@ import {
 import { renderRackDiagram } from './renderRackDiagram';
 import { renderProductionConfig } from './renderProductionConfig';
 
-/** This app's own grouping of the sections, used by its Documents panel's custom runbook. */
-export type InstallationLayer = 'rack' | 'patching' | 'configuration' | 'verification';
-
 export interface InstallationIssue {
   category: 'missing-data' | 'path-diagnostic' | 'missing-value' | 'secret-placeholder' | 'missing-secret';
   field: string;
@@ -99,22 +96,11 @@ const SCOPES: Readonly<Record<InstallationScope, { description: string; sections
 };
 const SCOPES_NEEDING_CONNECTIONS: readonly InstallationScope[] = ['patching', 'rack-and-dia'];
 
-/** This app's own installation-custom picks layers; each stands for the old sections that do that work. */
-const LAYER_SECTIONS: Readonly<Record<InstallationLayer, readonly InstallationSection[]>> = {
-  rack: ['rack-diagram', 'physical-installation', 'power-installation', 'environmental-checks'],
-  patching: ['patch-matrix-partial'],
-  configuration: ['installation-console-setup', 'network-config-overview', 'configuration-deployment', 'appendix-config'],
-  verification: ['connectivity-testing', 'verification-commands', 'management-access'],
-};
-const LAYER_ORDER: readonly InstallationLayer[] = ['rack', 'patching', 'configuration', 'verification'];
-
 export interface InstallationRunbookOptions {
   scope: InstallationScope;
   generatedAt: string;
   /** installation-custom: the old dialog's section IDs. */
   sections?: readonly string[];
-  /** installation-custom: this app's layers (its Documents panel), instead of sections. */
-  layers?: readonly InstallationLayer[];
   /** The connections ticked in the dialog: they are the new work, the other installed ones context. */
   connectionIds?: readonly string[];
   /** Whether a secret is stored (it's then filled in on download, not reported as missing). */
@@ -124,7 +110,6 @@ export interface InstallationRunbookOptions {
 export interface InstallationRunbookResult {
   html: string;
   fileName: string;
-  layers: InstallationLayer[];
   issues: InstallationIssue[];
   sections: InstallationSection[];
 }
@@ -588,16 +573,12 @@ const ORDER: readonly { section: InstallationSection; render: (ctx: Context, h: 
 export function resolveInstallationSections(options: InstallationRunbookOptions): InstallationSection[] {
   if (!isInstallationScope(options.scope)) throw new InstallationRunbookError('INVALID_SCOPE', `Unsupported installation scope: ${String(options.scope)}`);
   if (options.scope !== 'installation-custom') {
-    if (options.sections !== undefined || options.layers !== undefined) throw new InstallationRunbookError('INVALID_SELECTION', 'sections and layers are accepted only for installation-custom');
+    if (options.sections !== undefined) throw new InstallationRunbookError('INVALID_SELECTION', 'sections is accepted only for installation-custom');
     return [...SCOPES[options.scope].sections];
   }
-  if (options.sections !== undefined && options.layers !== undefined) throw new InstallationRunbookError('INVALID_SELECTION', 'Choose sections or layers, not both');
-  const requested: readonly string[] = options.sections ?? (options.layers ?? []).flatMap(layer => {
-    if (!LAYER_ORDER.includes(layer)) throw new InstallationRunbookError('INVALID_SELECTION', `Unknown installation layer: ${String(layer)}`);
-    return LAYER_SECTIONS[layer];
-  });
+  const requested = options.sections ?? [];
   if (!requested.length) throw new InstallationRunbookError('INVALID_SELECTION', 'Please select at least one section for the custom runbook.');
-  if (options.sections && new Set(requested).size !== requested.length) throw new InstallationRunbookError('INVALID_SELECTION', 'Installation sections must be unique');
+  if (new Set(requested).size !== requested.length) throw new InstallationRunbookError('INVALID_SELECTION', 'Installation sections must be unique');
   for (const section of requested) if (!isSection(section)) throw new InstallationRunbookError('INVALID_SELECTION', `Unknown installation section: ${section}`);
   // In the old template's order, as rendered.
   return [...ORDER.map(entry => entry.section), 'appendix-config' as const].filter(section => requested.includes(section));
@@ -619,10 +600,6 @@ function splitConnections(scope: InstallationScope, sections: ReadonlySet<Instal
   const chosen = new Set(ids);
   return { newConnections: connections.filter(c => chosen.has(c.id)), existingConnections: connections.filter(c => c.state === 'installed' && !chosen.has(c.id)) };
 }
-
-/** This app's layers for the sections, for the generation record. */
-export const layersOf = (sections: readonly InstallationSection[]) =>
-  LAYER_ORDER.filter(layer => LAYER_SECTIONS[layer].some(section => sections.includes(section)));
 
 /** Renders the installation runbook from the old templates, for any scope or sections the old dialog offered. */
 export function renderInstallationRunbook(view: SiteOutputView, options: InstallationRunbookOptions): InstallationRunbookResult {
@@ -660,6 +637,6 @@ export function renderInstallationRunbook(view: SiteOutputView, options: Install
     sections.has('appendix-config') ? appendixConfig(ctx, h) : ''].join('\n');
   const siteName = view.site.displayName ?? view.site.name;
   const runbookScope = scope === 'installation-custom' ? 'custom' : scope;
-  return { html: page(`Runbook - ${view.site.name} - ${runbookScope}`, body, options.generatedAt, view.organization), layers: layersOf(resolved), sections: resolved, issues,
+  return { html: page(`Runbook - ${view.site.name} - ${runbookScope}`, body, options.generatedAt, view.organization), sections: resolved, issues,
     fileName: `${safeFilePart(siteName)}-${scope}-${options.generatedAt.slice(0, 10)}.html` };
 }

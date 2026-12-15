@@ -28,9 +28,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Trash2, Edit, Activity, Server, AlertCircle } from 'lucide-react';
+import { Plus, Trash2, Edit, Activity, Server } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import {
   useSNMPUsers,
@@ -41,11 +40,57 @@ import {
   useAddSNMPWhitelistIP,
   useDeleteSNMPWhitelistIP,
   useSyslogHosts,
+  useSyslogConfig,
+  useSaveSNMPNames,
+  useSaveSyslogFormat,
   useCreateSyslogHost,
   useUpdateSyslogHost,
   useDeleteSyslogHost,
 } from '@/api/hooks';
 import { SNMPv3UserType, SyslogHostType } from '../../../../shared/types';
+import { EOS_NAME, EOS_NAME_HINT } from '../../../../shared/deviceSettings';
+
+interface NameField { key: string; label: string; placeholder: string }
+
+/**
+ * Names the config writes as they are (SNMP view and group, syslog format). An empty one is left out of the
+ * config, or marked missing where the config needs it.
+ */
+function NamesForm({ fields, values, onSave, saving }: {
+  fields: NameField[]; values: Record<string, string> | undefined; saving: boolean;
+  onSave: (values: Record<string, string>) => Promise<unknown>;
+}) {
+  const [edited, setEdited] = useState<Record<string, string>>({});
+  const { toast } = useToast();
+  const value = (key: string) => edited[key] ?? values?.[key] ?? '';
+  const invalid = fields.filter(f => value(f.key).trim() !== '' && !EOS_NAME.test(value(f.key).trim()));
+  const changed = fields.some(f => edited[f.key] !== undefined && edited[f.key] !== (values?.[f.key] ?? ''));
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await onSave(Object.fromEntries(fields.map(f => [f.key, value(f.key).trim()])));
+      setEdited({});
+      toast({ title: 'Saved' });
+    } catch (error: any) {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    }
+  };
+
+  return (
+    <form onSubmit={save} className="flex flex-wrap items-end gap-4">
+      {fields.map(f => (
+        <div key={f.key} className="space-y-1">
+          <Label htmlFor={`names-${f.key}`}>{f.label}</Label>
+          <Input id={`names-${f.key}`} value={value(f.key)} placeholder={f.placeholder} className="w-48"
+            onChange={e => setEdited(prev => ({ ...prev, [f.key]: e.target.value }))} />
+        </div>
+      ))}
+      <Button type="submit" size="sm" disabled={!changed || invalid.length > 0 || saving}>Save</Button>
+      {invalid.length > 0 && <p className="w-full text-sm text-destructive">{EOS_NAME_HINT}</p>}
+    </form>
+  );
+}
 
 export function MonitoringManagement() {
   return (
@@ -64,6 +109,7 @@ function SNMPConfigurationSection() {
   
   const { data: snmpUsers = [], isLoading: isLoadingUsers } = useSNMPUsers();
   const { data: snmpConfig, isLoading: isLoadingConfig } = useSNMPConfig();
+  const saveNames = useSaveSNMPNames();
   useCreateSNMPUser();
   useUpdateSNMPUser();
   const deleteUserMutation = useDeleteSNMPUser();
@@ -115,13 +161,12 @@ function SNMPConfigurationSection() {
       </CardHeader>
       <CardContent className="space-y-6">
         {/* Configuration Info */}
-        <Alert>
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>
-            <strong>View:</strong> {snmpConfig?.view_name || 'MONITOR'} | 
-            <strong className="ml-2">Group:</strong> {snmpConfig?.group_name || 'NMS'}
-          </AlertDescription>
-        </Alert>
+        <NamesForm
+          fields={[{ key: 'view_name', label: 'View name', placeholder: 'e.g. MONITOR' }, { key: 'group_name', label: 'Group name', placeholder: 'e.g. NMS' }]}
+          values={snmpConfig ? { view_name: snmpConfig.view_name ?? '', group_name: snmpConfig.group_name ?? '' } : undefined}
+          saving={saveNames.isPending}
+          onSave={v => saveNames.mutateAsync({ view_name: v.view_name ?? '', group_name: v.group_name ?? '' })}
+        />
         <ConfigSectionSwitch section="snmp" />
 
         {/* SNMP Users */}
@@ -449,6 +494,8 @@ function SyslogConfigurationSection() {
   const [editingHost, setEditingHost] = useState<{ index: number; host: SyslogHostType } | null>(null);
   
   const { data: syslogHosts = [], isLoading } = useSyslogHosts();
+  const { data: syslogConfig } = useSyslogConfig();
+  const saveFormat = useSaveSyslogFormat();
   const deleteMutation = useDeleteSyslogHost();
   const { toast } = useToast();
 
@@ -491,7 +538,13 @@ function SyslogConfigurationSection() {
           </Button>
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-6">
+        <NamesForm
+          fields={[{ key: 'format', label: 'Message format', placeholder: 'e.g. rfc5424' }]}
+          values={syslogConfig ? { format: syslogConfig.format ?? '' } : undefined}
+          saving={saveFormat.isPending}
+          onSave={v => saveFormat.mutateAsync({ format: v.format ?? '' })}
+        />
         {isLoading ? (
           <div className="text-center py-4">Loading...</div>
         ) : syslogHosts.length === 0 ? (

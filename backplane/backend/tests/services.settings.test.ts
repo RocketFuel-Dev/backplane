@@ -7,7 +7,7 @@ import { CanonicalStore } from '../src/canonical/store';
 import { loadSecretKey } from '../src/secrets/crypto';
 import {
   addAllowlistEntry, addSyslogHost, createSnmpUser, createUser, deleteSnmpUser, deleteSyslogHost, deleteUser, removeAllowlistEntry,
-  saveCompanyInformation, saveIncludedSections, saveSnmp, setUserPassword, updateSnmpUser, updateSyslogHost, updateUser,
+  saveCompanyInformation, saveIncludedSections, saveSnmp, saveSyslog, setUserPassword, updateSnmpUser, updateSyslogHost, updateUser,
 } from '../src/services/settings';
 
 /** The Settings actions (services/settings.ts). Lists are addressed by position, as the screens do. */
@@ -53,6 +53,13 @@ test('login accounts: created with their password or not at all, edited and remo
 test('SNMP: the settings, users with their two secrets, and blank passwords keeping the stored ones', () => withStore(store => {
   saveSnmp(store, { enabled: true, view_name: 'MONITOR' });
   assert.deepEqual([store.snapshot().deviceSettings.snmpIncluded, store.snapshot().deviceSettings.details.snmpViewName], [true, 'MONITOR']);
+  // The Monitoring tab sends both names; an empty one clears it, and a name the config can't carry is refused.
+  saveSnmp(store, { view_name: ' MONITOR ', group_name: '' });
+  assert.deepEqual([store.snapshot().deviceSettings.details.snmpViewName, store.snapshot().deviceSettings.details.snmpGroupName], ['MONITOR', null]);
+  assert.throws(() => saveSnmp(store, { view_name: 'two words' }));
+  saveSyslog(store, { format: 'rfc5424' });
+  saveSyslog(store, { format: '' });
+  assert.equal(store.snapshot().deviceSettings.details.syslogFormat, null);
   assert.throws(() => createSnmpUser(store, { username: 'nms', auth_password: 'auth-secret' }), /Auth and privacy passwords are required/);
   createSnmpUser(store, { username: 'nms', auth_password: 'auth-secret', priv_password: 'priv-secret' });
   const user = () => store.snapshot().deviceSettings.snmpUsers[0]!;

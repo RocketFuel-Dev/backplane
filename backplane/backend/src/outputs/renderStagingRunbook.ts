@@ -7,8 +7,7 @@
 // Differences from the old output, on purpose:
 // - Secrets in the production configuration are placeholders (renderProductionConfig), never values.
 // - Patches are listed in natural interface order.
-// - Shipments aren't in the model yet, so the shipment bill of materials never has a shipment to show; the old one
-//   showed it only for a shipment picked in the dialog.
+// - Shipments aren't in the model, so the old shipment preset and its bill of materials are left out.
 // - The management VRF-loopback variant isn't modelled, so its line is left out (no site uses it).
 import type { Connection, SecretRef, SiteOutputView } from '../../../shared/outputView';
 import {
@@ -19,14 +18,13 @@ import { EOS_NAME } from '../../../shared/deviceSettings';
 import { renderProductionConfig } from './renderProductionConfig';
 
 /** The old Runbooks dialog's staging scopes (GET /runbooks/scopes). */
-export const STAGING_SCOPES = ['staging-full', 'staging-minimal', 'staging-config-only', 'staging-with-shipment',
-  'staging-eos-update', 'staging-custom'] as const;
+export const STAGING_SCOPES = ['staging-full', 'staging-minimal', 'staging-config-only', 'staging-eos-update', 'staging-custom'] as const;
 export type StagingScope = typeof STAGING_SCOPES[number];
 export const isStagingScope = (value: unknown): value is StagingScope =>
   typeof value === 'string' && (STAGING_SCOPES as readonly string[]).includes(value);
 
 /** The old dialog's staging sections (GET /runbooks/sections), and inventory-verification, which the template has. */
-export const STAGING_SECTIONS = ['staging-overview', 'console-setup', 'hardware-verification', 'shipment-bom',
+export const STAGING_SECTIONS = ['staging-overview', 'console-setup', 'hardware-verification',
   'cable-inventory-testing', 'eos-management', 'production-config-deployment', 'config-backup-usb', 'staging-verification',
   'installation-handoff', 'staging-signoff', 'inventory-verification'] as const;
 export type StagingSection = typeof STAGING_SECTIONS[number];
@@ -36,7 +34,7 @@ const isSection = (value: unknown): value is StagingSection =>
 const SCOPES: Readonly<Record<StagingScope, { description: string; sections: readonly StagingSection[] }>> = {
   'staging-full': {
     description: 'Complete staging workflow with all preparation steps',
-    sections: ['console-setup', 'hardware-verification', 'shipment-bom', 'cable-inventory-testing', 'eos-management',
+    sections: ['console-setup', 'hardware-verification', 'cable-inventory-testing', 'eos-management',
       'production-config-deployment', 'config-backup-usb', 'staging-verification', 'installation-handoff'],
   },
   'staging-minimal': {
@@ -46,11 +44,6 @@ const SCOPES: Readonly<Record<StagingScope, { description: string; sections: rea
   'staging-config-only': {
     description: 'Staging: configuration deployment and backup only',
     sections: ['console-setup', 'production-config-deployment', 'config-backup-usb', 'staging-verification'],
-  },
-  'staging-with-shipment': {
-    description: 'Staging with shipment preparation',
-    sections: ['console-setup', 'hardware-verification', 'eos-management', 'production-config-deployment', 'config-backup-usb',
-      'shipment-bom', 'staging-verification'],
   },
   'staging-eos-update': {
     description: 'Staging: EOS update and configuration only',
@@ -237,7 +230,7 @@ function signOff(_ctx: Context, h: H): string {
     p(b('Special Instructions for Installation Team:')) + box(80) + p(b('Additional Notes:')) + box(80) + hr;
 }
 
-/** The old staging template's order. The shipment BOM is shown only for a shipment, which the model doesn't have. */
+/** The old staging template's order. */
 const ORDER: readonly { section: StagingSection; render: (ctx: Context, h: H) => string }[] = [
   { section: 'console-setup', render: (ctx, h) => consoleSetup(ctx.view, h) },
   { section: 'hardware-verification', render: hardwareVerification },
@@ -265,7 +258,7 @@ export function resolveStagingSections(options: StagingRunbookOptions): StagingS
 }
 /** The old staging template's order (the overview and sign-off are always there). */
 const TEMPLATE_ORDER: readonly StagingSection[] = ['staging-overview', 'console-setup', 'hardware-verification', 'inventory-verification',
-  'cable-inventory-testing', 'eos-management', 'production-config-deployment', 'config-backup-usb', 'shipment-bom', 'staging-verification',
+  'cable-inventory-testing', 'eos-management', 'production-config-deployment', 'config-backup-usb', 'staging-verification',
   'installation-handoff', 'staging-signoff'];
 
 /** Renders the staging runbook from the old templates, for any scope or sections the old dialog offered. */

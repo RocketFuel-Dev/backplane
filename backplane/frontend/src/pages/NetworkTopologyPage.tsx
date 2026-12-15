@@ -19,191 +19,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
-import { TopologyControls, TopologyFilters } from '@/components/topology/TopologyControls'
-import SiteNode, { SiteNodeData } from '@/components/topology/SiteNode'
+import { TopologyControls } from '@/components/topology/TopologyControls'
+import SiteNode from '@/components/topology/SiteNode'
 import FiberEdge, { FiberEdgeData } from '@/components/topology/FiberEdge'
 import ConnectionEndpointNode, { ConnectionEndpointData } from '@/components/topology/ConnectionEndpointNode'
+import { buildGraph, connectionCounts, DEFAULT_FILTERS, filterOptions, typeInfo, type TopologyFilters } from '@/components/topology/graph'
+import { circleLayout, forceSimulation, geographicLayout, handleToward, hierarchicalLayout, withHandles } from '@/components/topology/layout'
 
 import { Network, AlertCircle, Download, Maximize2, RefreshCw, ExternalLink, Server, MapPin, Zap, Activity } from 'lucide-react'
-import * as d3 from 'd3'
 import { siteSwitch } from '../utils/devices'
-
-// Helper function to calculate optimal handle position based on relative positions
-const getOptimalHandlePosition = (sourceX: number, sourceY: number, targetX: number, targetY: number): string => {
-  const dx = targetX - sourceX
-  const dy = targetY - sourceY
-  
-  // Calculate angle in degrees
-  const angle = Math.atan2(dy, dx) * (180 / Math.PI)
-  
-  // Determine which side based on angle - return string IDs that match node handle IDs
-  if (angle >= -45 && angle < 45) return 'right'
-  if (angle >= 45 && angle < 135) return 'bottom'
-  if (angle >= 135 || angle < -135) return 'left'
-  return 'top'
-}
-
-// Improved layout algorithms with better spacing - returns simulation for animation
-const createForceSimulation = (nodes: Node[], edges: Edge[]) => {
-  if (nodes.length === 0) return null
-  
-  // Create D3-compatible data structures with controlled initial distribution
-  const d3Nodes = nodes.map((node, index) => ({
-    id: node.id,
-    type: node.type,
-    // Spread nodes in a circle initially for better starting positions
-    x: node.position?.x || 500 + Math.cos((index / nodes.length) * 2 * Math.PI) * 250,
-    y: node.position?.y || 350 + Math.sin((index / nodes.length) * 2 * Math.PI) * 200,
-  }))
-  
-  const d3Edges = edges.map(edge => ({
-    source: edge.source,
-    target: edge.target,
-  }))
-  
-  // Create D3 force simulation with balanced forces for stable convergence
-  const simulation = d3.forceSimulation(d3Nodes as any)
-    .force('link', d3.forceLink(d3Edges as any)
-      .id((d: any) => d.id)
-      .distance((d: any) => {
-        // Adjust distance based on node types
-        const sourceNode = d3Nodes.find(n => n.id === d.source.id)
-        const targetNode = d3Nodes.find(n => n.id === d.target.id)
-        if (sourceNode?.type === 'connectionEndpoint' || targetNode?.type === 'connectionEndpoint') {
-          return 120
-        }
-        return 250
-      })
-      .strength(0.3) // Reduced link strength for more stability
-    )
-    .force('charge', d3.forceManyBody().strength((d: any) => {
-      // Balanced repulsion to prevent clustering without excessive spread
-      if (d.type === 'connectionEndpoint') {
-        return -500
-      }
-      return -1000
-    }))
-    .force('center', d3.forceCenter(500, 350).strength(0.05)) // Weak centering to prevent rotation
-    .force('collision', d3.forceCollide()
-      .radius((d: any) => {
-        // Collision radius to prevent overlap while staying compact
-        if (d.type === 'connectionEndpoint') {
-          return 70
-        }
-        return 120
-      })
-      .strength(0.8) // Strong collision to prevent overlap
-    )
-    .velocityDecay(0.4) // Increased friction to dampen oscillations (default is 0.4)
-    .alpha(1) // Start with full energy
-    .alphaDecay(0.02) // Faster decay for quicker settling (was 0.01)
-    .alphaMin(0.001) // Lower threshold before stopping (default 0.001)
-  
-  return { simulation, d3Nodes }
-}
-
-
-const applyHierarchicalLayout = (nodes: Node[]): Node[] => {
-  if (nodes.length === 0) return nodes
-  
-  const siteNodes = nodes.filter(n => n.type === 'siteNode')
-  const connectionNodes = nodes.filter(n => n.type === 'connectionEndpoint')
-  
-  // Increased spacing between nodes
-  const HORIZONTAL_SPACING = 900
-  const VERTICAL_SPACING = 900
-  const COLUMNS = 3
-  
-  const positionedSiteNodes = siteNodes.map((node, index) => ({
-    ...node,
-    position: { 
-      x: (index % COLUMNS) * HORIZONTAL_SPACING + 150, 
-      y: Math.floor(index / COLUMNS) * VERTICAL_SPACING + 150 
-    }
-  }))
-
-  const positionedConnectionNodes = connectionNodes.map((connectionNode, index) => {
-    const connectedSiteId = (connectionNode.data as ConnectionEndpointData).connectedSiteId
-    const connectedSite = positionedSiteNodes.find(siteNode => siteNode.id === connectedSiteId)
-    
-    if (connectedSite) {
-      return {
-        ...connectionNode,
-        position: {
-          x: connectedSite.position.x + 250,
-          y: connectedSite.position.y + 80,
-        },
-      }
-    }
-    
-    return {
-      ...connectionNode,
-      position: { x: 600 + index * 100, y: 300 },
-    }
-  })
-
-  return [...positionedSiteNodes, ...positionedConnectionNodes]
-}
-
-const applyGeographicLayout = (nodes: Node[]): Node[] => {
-  if (nodes.length === 0) return nodes
-  
-  // Approximate geographic coordinates scaled to canvas (US-centric with EU on left)
-  const locationCoordinates: Record<string, { x: number, y: number }> = {
-    // US East Coast
-    'New York': { x: 900, y: 300 },
-    'Ashburn': { x: 880, y: 350 },
-    
-    // US Central
-    'Dallas': { x: 650, y: 450 },
-    
-    // Europe
-    'London': { x: 250, y: 200 },
-    'Amsterdam': { x: 350, y: 180 },
-  }
-
-  const siteNodes = nodes.filter(n => n.type === 'siteNode')
-  const connectionNodes = nodes.filter(n => n.type === 'connectionEndpoint')
-
-  const positionedSiteNodes = siteNodes.map(node => {
-    const location = (node.data as SiteNodeData).location
-    // Try exact match first, then fuzzy match
-    let coords = locationCoordinates[location]
-    if (!coords) {
-      // Fuzzy match for location names
-      const matchedKey = Object.keys(locationCoordinates).find(key => 
-        location.includes(key) || key.includes(location)
-      )
-      coords = matchedKey ? locationCoordinates[matchedKey] : { 
-        x: 500 + Math.random() * 400, 
-        y: 300 + Math.random() * 300 
-      }
-    }
-    return { ...node, position: coords }
-  })
-
-  const positionedConnectionNodes = connectionNodes.map(connectionNode => {
-    const connectedSiteId = (connectionNode.data as ConnectionEndpointData).connectedSiteId
-    const connectedSite = positionedSiteNodes.find(siteNode => siteNode.id === connectedSiteId)
-    
-    if (connectedSite) {
-      return {
-        ...connectionNode,
-        position: {
-          x: connectedSite.position.x + 200,
-          y: connectedSite.position.y + 60,
-        },
-      }
-    }
-    
-    return {
-      ...connectionNode,
-      position: { x: Math.random() * 1000, y: Math.random() * 700 },
-    }
-  })
-
-  return [...positionedSiteNodes, ...positionedConnectionNodes]
-}
 
 // Main topology component - SIMPLIFIED ARCHITECTURE
 function NetworkTopologyContent() {
@@ -220,23 +44,13 @@ function NetworkTopologyContent() {
     fiberEdge: FiberEdge,
   }), [])
   
-  // Data fetching
-  const { data: sitesData, isLoading: sitesLoading, error: sitesError, refetch: refetchSites } = useSites({})
-  const { data: fibersData, isLoading: fibersLoading, error: fibersError, refetch: refetchFibers } = useFibers({})
+  // Data fetching: every site and connection, not the lists' first page
+  const { data: sitesData, isLoading: sitesLoading, error: sitesError, refetch: refetchSites } = useSites({ pageSize: 10000 })
+  const { data: fibersData, isLoading: fibersLoading, error: fibersError, refetch: refetchFibers } = useFibers({ pageSize: 10000 })
   
   // State - SINGLE SOURCE OF TRUTH
   const [layout, setLayout] = useState<'force' | 'hierarchical' | 'geographic'>('force')
-  const [filters, setFilters] = useState<TopologyFilters>({
-    showDia: true,
-    showWave: true,
-    showDzx: true,
-    showActive: true,
-    showPending: true,
-    showMaintenance: true,
-    showDecommissioned: false,
-    providers: [],
-    locations: [],
-  })
+  const [filters, setFilters] = useState<TopologyFilters>(DEFAULT_FILTERS)
   
   // Modal state for detail dialogs
   const [selectedSiteId, setSelectedSiteId] = useState<string | null>(null)
@@ -274,238 +88,20 @@ function NetworkTopologyContent() {
     circuitId: selectedFiber.circuit?.circuit_id || '',
   } : null
 
-  // CORE COMPUTATION - Single comprehensive useMemo
-  const { nodes, edges, availableProviders, availableLocations } = useMemo(() => {
-    // Early return if data not ready
-    const sites = sitesData?.items || []
-    const fibers = fibersData?.items || []
-    
-    if (sites.length === 0 && fibers.length === 0) {
-      return { 
-        nodes: [], 
-        edges: [], 
-        availableProviders: [], 
-        availableLocations: [] 
-      }
-    }
+  const sites = useMemo(() => sitesData?.items ?? [], [sitesData])
+  const fibers = useMemo(() => fibersData?.items ?? [], [fibersData])
+  const options = useMemo(() => filterOptions(sites, fibers), [sites, fibers])
+  const counts = useMemo(() => connectionCounts(fibers), [fibers])
 
-    // 1. Create site nodes
-    const siteNodes: Node<SiteNodeData>[] = sites
-      .filter(site => {
-        if (!filters.showActive && site.status === 'active') return false
-        if (!filters.showPending && site.status === 'pending') return false
-        if (!filters.showMaintenance && site.status === 'maintenance') return false
-        if (!filters.showDecommissioned && site.status === 'decommissioned') return false
-        if (filters.locations.length > 0 && !filters.locations.includes(site.location)) return false
-        return true
-      })
-      .map(site => ({
-        id: site.id,
-        type: 'siteNode',
-        position: { x: 0, y: 0 }, // Will be positioned by layout
-        data: {
-          id: site.id,
-          name: site.name,
-          location: site.location,
-          status: site.status as any,
-          deviceModel: site.deviceModel,
-          connectionCount: site.connectionCount,
-        },
-      }))
-
-    // 2. Create connection endpoint nodes
-    const connectionEndpointNodes: Node<ConnectionEndpointData>[] = []
-    fibers
-      .filter(fiber => {
-        // Only DIA and DZX create endpoint nodes
-        if (fiber.type !== 'dia' && fiber.type !== 'dzx') return false
-        
-        // Type filters - if disabled, exclude this type
-        if (!filters.showDia && fiber.type === 'dia') return false
-        if (!filters.showDzx && fiber.type === 'dzx') return false
-        
-        // Status filters - if disabled, exclude this status
-        if (!filters.showActive && fiber.status === 'active') return false
-        if (!filters.showPending && fiber.status === 'pending') return false
-        if (!filters.showMaintenance && fiber.status === 'maintenance') return false
-        if (!filters.showDecommissioned && fiber.status === 'decommissioned') return false
-        
-        // Provider filter
-        if (filters.providers.length > 0 && !filters.providers.includes(fiber.provider)) return false
-        
-        return true
-      })
-      .forEach(fiber => {
-        fiber.endpoints?.forEach((endpointData, endpointIndex) => {
-          const endpointSiteId = endpointData as string
-          const connectedSite = siteNodes.find(siteNode => siteNode.id === endpointSiteId)
-          
-          if (connectedSite) {
-            connectionEndpointNodes.push({
-              id: `endpoint-${fiber.id}-${endpointIndex}`,
-              type: 'connectionEndpoint',
-              position: { x: 0, y: 0 }, // Will be positioned by layout
-              data: {
-                id: fiber.id,
-                type: fiber.type as 'dia' | 'dzx',
-                name: fiber.name,
-                description: fiber.name || `${fiber.bandwidth} ${fiber.type.toUpperCase()}`,
-                provider: fiber.provider,
-                bandwidth: fiber.bandwidth,
-                status: fiber.status as any,
-                connectedSiteId: endpointSiteId,
-                connectedSiteName: connectedSite.data.name,
-              },
-            })
-          }
-        })
-      })
-
-    // 3. Combine all nodes and apply layout
-    const allNodes = [...siteNodes, ...connectionEndpointNodes]
-    
-    // 4. Create edges
-    const allEdges: Edge<FiberEdgeData | undefined>[] = []
-    fibers
-      .filter(fiber => {
-        // Type filters - if disabled, exclude this type
-        if (!filters.showDia && fiber.type === 'dia') return false
-        if (!filters.showWave && fiber.type === 'wave') return false
-        if (!filters.showDzx && fiber.type === 'dzx') return false
-        
-        // Status filters - if disabled, exclude this status
-        if (!filters.showActive && fiber.status === 'active') return false
-        if (!filters.showPending && fiber.status === 'pending') return false
-        if (!filters.showMaintenance && fiber.status === 'maintenance') return false
-        if (!filters.showDecommissioned && fiber.status === 'decommissioned') return false
-        
-        // Provider filter
-        if (filters.providers.length > 0 && !filters.providers.includes(fiber.provider)) return false
-        
-        return true
-      })
-      .forEach(fiber => {
-        if (fiber.type === 'wave') {
-          // Point-to-point connections
-          if (fiber.endpoints && fiber.endpoints.length >= 2) {
-            for (let i = 0; i < fiber.endpoints.length; i++) {
-              for (let j = i + 1; j < fiber.endpoints.length; j++) {
-                const sourceSiteId = fiber.endpoints[i] as string
-                const targetSiteId = fiber.endpoints[j] as string
-                
-                const sourceExists = siteNodes.some(node => node.id === sourceSiteId)
-                const targetExists = siteNodes.some(node => node.id === targetSiteId)
-                
-                if (sourceExists && targetExists) {
-                  allEdges.push({
-                    id: `${fiber.id}-${i}-${j}`,
-                    type: 'fiberEdge',
-                    source: sourceSiteId,
-                    target: targetSiteId,
-                    data: {
-                      id: fiber.id,
-                      name: fiber.name,
-                      type: fiber.type as any,
-                      provider: fiber.provider,
-                      bandwidth: fiber.bandwidth,
-                      status: fiber.status as any,
-                    },
-                  })
-                }
-              }
-            }
-          }
-        } else if (fiber.type === 'dia' || fiber.type === 'dzx') {
-          // Site to endpoint connections
-          fiber.endpoints?.forEach((endpointData, endpointIndex) => {
-            const endpointSiteId = endpointData as string
-            const connectionEndpointId = `endpoint-${fiber.id}-${endpointIndex}`
-            
-            const siteExists = siteNodes.some(node => node.id === endpointSiteId)
-            const endpointExists = connectionEndpointNodes.some(node => node.id === connectionEndpointId)
-            
-            if (siteExists && endpointExists) {
-              allEdges.push({
-                id: `${fiber.id}-site-to-endpoint-${endpointIndex}`,
-                type: 'default',
-                source: endpointSiteId,
-                target: connectionEndpointId,
-                style: {
-                  stroke: fiber.type === 'dia' ? '#2563eb' : '#9333ea',
-                  strokeWidth: 2,
-                  strokeDasharray: fiber.status === 'active' ? 'none' : '5,5',
-                },
-                animated: fiber.status === 'active',
-              })
-            }
-          })
-        }
-      })
-
-    // 5. Apply layout algorithm (static for hierarchical/geographic, dynamic for force)
-    let layoutedNodes: Node[]
-    switch (layout) {
-      case 'force':
-        // Don't apply static layout for force - will be handled by animation
-        layoutedNodes = allNodes.map((node, index) => ({
-          ...node,
-          position: {
-            x: node.position?.x || 500 + Math.cos((index / allNodes.length) * 2 * Math.PI) * 250,
-            y: node.position?.y || 350 + Math.sin((index / allNodes.length) * 2 * Math.PI) * 200,
-          }
-        }))
-        break
-      case 'hierarchical':
-        layoutedNodes = applyHierarchicalLayout(allNodes)
-        break
-      case 'geographic':
-        layoutedNodes = applyGeographicLayout(allNodes)
-        break
-      default:
-        layoutedNodes = allNodes
-    }
-
-    // 6. Add dynamic handle positioning to edges based on node positions
-    const edgesWithHandles = allEdges.map(edge => {
-      const sourceNode = layoutedNodes.find(n => n.id === edge.source)
-      const targetNode = layoutedNodes.find(n => n.id === edge.target)
-      
-      if (sourceNode && targetNode) {
-        const sourceHandle = getOptimalHandlePosition(
-          sourceNode.position.x,
-          sourceNode.position.y,
-          targetNode.position.x,
-          targetNode.position.y
-        )
-        const targetHandle = getOptimalHandlePosition(
-          targetNode.position.x,
-          targetNode.position.y,
-          sourceNode.position.x,
-          sourceNode.position.y
-        )
-        
-        return {
-          ...edge,
-          sourceHandle,
-          targetHandle,
-        }
-      }
-      
-      return edge
-    })
-
-    // 7. Compute filter options
-    const providers = [...new Set(fibers.map(f => f.provider))].sort()
-    const locations = [...new Set(sites.map(s => s.location))].sort()
-
-    return {
-      nodes: layoutedNodes,
-      edges: edgesWithHandles,
-      availableProviders: providers,
-      availableLocations: locations,
-      shouldAnimateForce: layout === 'force',
-    }
-  }, [sitesData, fibersData, filters, layout]) // Only essential dependencies
+  // The filtered graph, laid out (the force layout starts on a circle and is animated below).
+  const { nodes, edges, connections } = useMemo(() => {
+    const graph = buildGraph(sites, fibers, filters)
+    const laid = layout === 'hierarchical' ? hierarchicalLayout(graph.nodes)
+      : layout === 'geographic' ? geographicLayout(graph.nodes)
+      : circleLayout(graph.nodes)
+    const at = new Map(laid.map(n => [n.id, n.position]))
+    return { nodes: laid, edges: withHandles(graph.edges, id => at.get(id)), connections: graph.connections }
+  }, [sites, fibers, filters, layout])
 
   // REACT FLOW STATE - Direct initialization
   const [rfNodes, setRfNodes, onNodesChange] = useNodesState(nodes)
@@ -535,12 +131,10 @@ function NetworkTopologyContent() {
       timeoutRef.current = undefined
     }
 
-    // Only start force simulation for force layout
-    if (layout === 'force' && rfNodes.length > 0) {
-      const result = createForceSimulation(rfNodes, rfEdges)
-      if (!result) return
-
-      const { simulation } = result
+    // Only start force simulation for force layout. It runs on this render's nodes: rfNodes are only set
+    // from them by the effect above, so here they'd still be the previous ones.
+    if (layout === 'force' && nodes.length > 0) {
+      const simulation = forceSimulation(nodes, edges)
       simulationRef.current = simulation
 
       // Mark running
@@ -569,35 +163,10 @@ function NetworkTopologyContent() {
         )
 
         // Update edges with dynamic handle positions
-        setRfEdges(currentEdges =>
-          currentEdges.map(edge => {
-            const sourceNode: any = simNodes.find((n: any) => n.id === edge.source)
-            const targetNode: any = simNodes.find((n: any) => n.id === edge.target)
-
-            if (sourceNode && targetNode) {
-              const sourceHandle = getOptimalHandlePosition(
-                sourceNode.x || 0,
-                sourceNode.y || 0,
-                targetNode.x || 0,
-                targetNode.y || 0
-              )
-              const targetHandle = getOptimalHandlePosition(
-                targetNode.x || 0,
-                targetNode.y || 0,
-                sourceNode.x || 0,
-                sourceNode.y || 0
-              )
-
-              return {
-                ...edge,
-                sourceHandle,
-                targetHandle,
-              }
-            }
-
-            return edge
-          })
-        )
+        setRfEdges(currentEdges => withHandles(currentEdges, id => {
+          const n: any = simNodes.find((s: any) => s.id === id)
+          return n ? { x: n.x || 0, y: n.y || 0 } : undefined
+        }))
 
         // Continue animation if not settled AND not cancelled
         if (isRunningRef.current && simulation.alpha() > simulation.alphaMin()) {
@@ -650,7 +219,7 @@ function NetworkTopologyContent() {
           timeoutRef.current = undefined
         }
       }
-    } else if (rfNodes.length > 0) {
+    } else if (nodes.length > 0) {
       // For static layouts, fit view after a brief delay
       const timer = setTimeout(() => fitView(), 100)
       return () => clearTimeout(timer)
@@ -729,13 +298,13 @@ function NetworkTopologyContent() {
           const targetNode = edge.target === node.id ? node : rfNodes.find(n => n.id === edge.target)
 
           if (sourceNode && targetNode) {
-            const sourceHandle = getOptimalHandlePosition(
+            const sourceHandle = handleToward(
               sourceNode.position.x,
               sourceNode.position.y,
               targetNode.position.x,
               targetNode.position.y
             )
-            const targetHandle = getOptimalHandlePosition(
+            const targetHandle = handleToward(
               targetNode.position.x,
               targetNode.position.y,
               sourceNode.position.x,
@@ -784,6 +353,7 @@ function NetworkTopologyContent() {
   }, [])
 
   const isLoading = sitesLoading || fibersLoading
+  const siteCount = nodes.filter(n => n.type === 'siteNode').length
   const hasError = sitesError || fibersError
 
   if (hasError) {
@@ -808,8 +378,9 @@ function NetworkTopologyContent() {
   )
 }
 
+  // The window less the header (h-14 and its border) and the main area's padding (py-6), so the page doesn't scroll.
   return (
-    <div className="flex h-screen bg-background">
+    <div className="flex h-[calc(100vh-6.5rem-1px)] bg-background">
       {/* Sidebar Controls */}
       <div className="w-80 border-r bg-background p-4 overflow-y-auto">
         <div className="space-y-4">
@@ -830,10 +401,12 @@ function NetworkTopologyContent() {
             onFitView={() => fitView()}
             onExport={handleExport}
             onRefresh={handleRefresh}
-            availableProviders={availableProviders}
-            availableLocations={availableLocations}
-            totalNodes={rfNodes.filter(n => n.type === 'siteNode').length}
-            totalEdges={rfEdges.length}
+            providerOptions={options.providers}
+            locationOptions={options.locations}
+            typeCounts={counts.byType}
+            statusCounts={counts.byStatus}
+            totalNodes={siteCount}
+            totalEdges={connections.length}
             isLoading={isLoading}
           />
         </div>
@@ -863,6 +436,7 @@ function NetworkTopologyContent() {
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           connectionMode={ConnectionMode.Loose}
+          minZoom={0.05}
           fitView
           fitViewOptions={{
             padding: 0.1,
@@ -900,22 +474,22 @@ function NetworkTopologyContent() {
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div>
                   <p className="text-muted-foreground">Sites</p>
-                  <p className="font-semibold">{rfNodes.filter(n => n.type === 'siteNode').length}</p>
+                  <p className="font-semibold">{siteCount}</p>
                 </div>
                 <div>
                   <p className="text-muted-foreground">Connections</p>
-                  <p className="font-semibold">{rfEdges.length}</p>
+                  <p className="font-semibold">{connections.length}</p>
                 </div>
                 <div>
                   <p className="text-muted-foreground">Active Sites</p>
                   <p className="font-semibold text-green-600">
-                    {rfNodes.filter(n => n.type === 'siteNode' && n.data?.status === 'active').length}
+                    {nodes.filter(n => n.type === 'siteNode' && n.data?.status === 'active').length}
                   </p>
                 </div>
                 <div>
                   <p className="text-muted-foreground">Active Connections</p>
                   <p className="font-semibold text-green-600">
-                    {rfEdges.filter(e => e.data?.status === 'active' || e.animated).length}
+                    {connections.filter(c => c.status === 'active').length}
                   </p>
                 </div>
               </div>
@@ -1014,12 +588,8 @@ function NetworkTopologyContent() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-sm font-medium text-muted-foreground">Type</label>
-                  <Badge className={
-                    selectedFiberData.type === 'wave' ? 'bg-green-100 text-green-700' :
-                    selectedFiberData.type === 'dia' ? 'bg-blue-100 text-blue-700' :
-                    'bg-purple-100 text-purple-700'
-                  }>
-                    {selectedFiberData.type.toUpperCase()}
+                  <Badge className={typeInfo(selectedFiberData.type)?.badge ?? 'bg-gray-100 text-gray-700'}>
+                    {typeInfo(selectedFiberData.type)?.label ?? selectedFiberData.type}
                   </Badge>
                 </div>
                 <div className="space-y-1">

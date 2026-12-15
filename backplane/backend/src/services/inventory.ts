@@ -123,14 +123,6 @@ function use(store: CanonicalStore, tx: Tx, siteCode: string, iface: string, dev
     resource: resource.kind === 'asset' ? resource : { kind: 'bulkStock', stockId: resource.stockId, locationId, quantity: 1 } });
 }
 
-export function unassignInventory(store: CanonicalStore, itemId: string): void {
-  store.write({ type: 'unassignInventory', payload: { itemId } }, tx => {
-    const a = loadModel(store).s.allocations.find(x => x.resource.kind === 'asset' && x.resource.assetId === itemId && x.state !== 'released');
-    if (!a) throw new AppError('This item is not assigned to a connection', 400);
-    releaseInventory(tx, { allocationId: a.id });
-  });
-}
-
 /** Moves an item, or a quantity of cables, to the warehouse or another site. */
 export function moveInventory(store: CanonicalStore, itemId: string, fromSite: string | null, body: Raw): void {
   const to = v(body.to);

@@ -66,12 +66,58 @@ the LOA logo (`BACKPLANE_LOA_LOGO`).
 
 ## Using BackPlane
 
-> TODO: a short tour of the screens, with screenshots, covering:
-> - **Sites:** create a site, add its devices, patch connections in the patch matrix, assign inventory.
-> - **Fibers:** circuits between sites, their IP settings, LOAs.
-> - **Warehouse:** stock and items that aren't at a site.
-> - **Documents tab:** generate, keep and download configs, runbooks and LOAs.
-> - **Settings:** device accounts, SNMP, syslog, the organisation's details.
+The screenshots show the demo sites from `scripts/dev.sh demo`, with a few made-up settings and documents added.
+
+### Sites
+
+A site is rack space in a facility. **Sites** lists them; create one with its facility, rack, patch panel and power.
+
+![The Sites list with two demo sites](docs/images/sites.png)
+
+On a site's page, the **Devices** tab holds what's installed there: switches, media converters, servers. A device
+can come from the site's stock, and is planned until it's installed. The **Network** tab has the switch's
+management (in-band or out-of-band) and the DIA addressing.
+
+![A site's Devices tab with two switches and a media converter](docs/images/site-devices.png)
+
+The **Patch matrix** connects each fiber from a panel port to a switch interface, directly or through a media
+converter. A connection is planned, in progress, installed or decommissioned. Setting it Installed asks for its
+optics and cable from the site's stock; the **Inventory** tab shows what's at the site and which items are assigned.
+
+![The patch matrix with an installed and a planned WAVE connection](docs/images/site-patch-matrix.png)
+
+### Fibers
+
+A fiber is a circuit (WAVE, DIA or DZX) with an endpoint at each end: one of your sites, or a named party outside.
+The fiber's page has its circuit details, the addressing on each side, the partner, and the LOA for a DZX
+cross-connect. Archiving a fiber hides it and keeps its history.
+
+![The Fibers list](docs/images/fibers.png)
+
+### Warehouse
+
+Items and cables that aren't at a site. Items are counted one by one with a serial number; cables are counted
+stock. Move them to a site from here, and back from the site's Inventory tab.
+
+![The Warehouse with cables and transceivers](docs/images/warehouse.png)
+
+### Documents
+
+A site's **Documents** tab generates the switch configuration (Arista 7280CR3A-32S), installation and staging
+runbooks (HTML, PDF, Markdown) and LOAs, and keeps every generated file. Each document lists what it was missing,
+such as an unset value. Passwords and other secrets are stored only as placeholders, and filled in when you download
+the file. What each document holds: [docs/documents.md](docs/documents.md).
+
+![The Documents tab with generated runbooks](docs/images/documents.png)
+
+### Settings
+
+Settings apply to every switch: the organisation's details (for LOAs and runbooks), device login accounts, the
+management allowlist, SNMP and syslog. The allowlist, SNMP and syslog each have an "Include in generated configs"
+switch. [docs/configuration.md](docs/configuration.md#what-each-setting-does-in-the-switch-config) says what each
+setting writes into the config.
+
+![Settings: device login accounts](docs/images/settings.png)
 
 ## Repository layout
 

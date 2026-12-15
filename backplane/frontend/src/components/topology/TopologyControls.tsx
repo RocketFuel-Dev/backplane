@@ -1,3 +1,4 @@
+import React from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -16,17 +17,7 @@ import {
   Layers
 } from 'lucide-react'
 
-export interface TopologyFilters {
-  showDia: boolean
-  showWave: boolean
-  showDzx: boolean
-  showActive: boolean
-  showPending: boolean
-  showMaintenance: boolean
-  showDecommissioned: boolean
-  providers: string[]
-  locations: string[]
-}
+import { CONNECTION_STATUSES, CONNECTION_TYPES, type FilterOption, type TopologyFilters } from './graph'
 
 export interface TopologyControlsProps {
   filters: TopologyFilters
@@ -38,8 +29,10 @@ export interface TopologyControlsProps {
   onFitView: () => void
   onExport: () => void
   onRefresh: () => void
-  availableProviders: string[]
-  availableLocations: string[]
+  providerOptions: FilterOption[]
+  locationOptions: FilterOption[]
+  typeCounts: Record<string, number>
+  statusCounts: Record<string, number>
   totalNodes: number
   totalEdges: number
   isLoading?: boolean
@@ -55,13 +48,15 @@ export function TopologyControls({
   onFitView,
   onExport,
   onRefresh,
-  availableProviders,
-  availableLocations,
+  providerOptions,
+  locationOptions,
+  typeCounts,
+  statusCounts,
   totalNodes,
   totalEdges,
   isLoading = false,
 }: TopologyControlsProps) {
-  const handleFilterChange = (key: keyof TopologyFilters, value: any) => {
+  const handleFilterChange = <K extends keyof TopologyFilters>(key: K, value: TopologyFilters[K]) => {
     onFiltersChange({ ...filters, [key]: value })
   }
 
@@ -138,33 +133,18 @@ export function TopologyControls({
             <span>Connection Types</span>
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="space-y-2">
-            <label className="flex items-center space-x-2 text-xs">
+        <CardContent className="space-y-2">
+          {CONNECTION_TYPES.map(type => (
+            <label key={type.value} className="flex items-center space-x-2 text-xs">
               <Checkbox
-                checked={filters.showDia}
-                onCheckedChange={(checked) => handleFilterChange('showDia', checked)}
+                checked={filters.types.includes(type.value)}
+                onCheckedChange={(checked) => handleFilterChange('types', toggle(filters.types, type.value, checked === true))}
               />
-              <Badge className="bg-blue-100 text-blue-700 border-blue-200 text-xs">DIA</Badge>
-              <span className="text-muted-foreground">Internet Access</span>
+              <Badge className={`${type.badge} text-xs`}>{type.label}</Badge>
+              <span className="text-muted-foreground flex-1">{type.description}</span>
+              <span className="text-muted-foreground tabular-nums">{typeCounts[type.value] ?? 0}</span>
             </label>
-            <label className="flex items-center space-x-2 text-xs">
-              <Checkbox
-                checked={filters.showWave}
-                onCheckedChange={(checked) => handleFilterChange('showWave', checked)}
-              />
-              <Badge className="bg-green-100 text-green-700 border-green-200 text-xs">WAVE</Badge>
-              <span className="text-muted-foreground">Point-to-Point</span>
-            </label>
-            <label className="flex items-center space-x-2 text-xs">
-              <Checkbox
-                checked={filters.showDzx}
-                onCheckedChange={(checked) => handleFilterChange('showDzx', checked)}
-              />
-              <Badge className="bg-purple-100 text-purple-700 border-purple-200 text-xs">DZX</Badge>
-              <span className="text-muted-foreground">Cross-Connect</span>
-            </label>
-          </div>
+          ))}
         </CardContent>
       </Card>
 
@@ -173,112 +153,86 @@ export function TopologyControls({
         <CardHeader className="pb-3">
           <CardTitle className="text-sm flex items-center space-x-2">
             <Filter className="h-4 w-4" />
-            <span>Status Filters</span>
+            <span>Connection Status</span>
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="space-y-2">
-            <label className="flex items-center space-x-2 text-xs">
+        <CardContent className="space-y-2">
+          {CONNECTION_STATUSES.map(status => (
+            <label key={status.value} className="flex items-center space-x-2 text-xs">
               <Checkbox
-                checked={filters.showActive}
-                onCheckedChange={(checked) => handleFilterChange('showActive', checked)}
+                checked={filters.statuses.includes(status.value)}
+                onCheckedChange={(checked) => handleFilterChange('statuses', toggle(filters.statuses, status.value, checked === true))}
               />
-              <div className="w-2 h-2 rounded-full bg-green-500" />
-              <span>Active</span>
+              <div className={`w-2 h-2 rounded-full ${status.dot}`} />
+              <span className="flex-1">{status.label}</span>
+              <span className="text-muted-foreground tabular-nums">{statusCounts[status.value] ?? 0}</span>
             </label>
-            <label className="flex items-center space-x-2 text-xs">
-              <Checkbox
-                checked={filters.showPending}
-                onCheckedChange={(checked) => handleFilterChange('showPending', checked)}
-              />
-              <div className="w-2 h-2 rounded-full bg-yellow-500" />
-              <span>Pending</span>
-            </label>
-            <label className="flex items-center space-x-2 text-xs">
-              <Checkbox
-                checked={filters.showMaintenance}
-                onCheckedChange={(checked) => handleFilterChange('showMaintenance', checked)}
-              />
-              <div className="w-2 h-2 rounded-full bg-orange-500" />
-              <span>Maintenance</span>
-            </label>
-            <label className="flex items-center space-x-2 text-xs">
-              <Checkbox
-                checked={filters.showDecommissioned}
-                onCheckedChange={(checked) => handleFilterChange('showDecommissioned', checked)}
-              />
-              <div className="w-2 h-2 rounded-full bg-gray-500" />
-              <span>Decommissioned</span>
-            </label>
-          </div>
+          ))}
         </CardContent>
       </Card>
 
-      {/* Provider Filters */}
-      {availableProviders.length > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm flex items-center space-x-2">
-              <Layers className="h-4 w-4" />
-              <span>Providers</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {availableProviders.slice(0, 5).map(provider => (
-              <label key={provider} className="flex items-center space-x-2 text-xs">
-                <Checkbox
-                  checked={filters.providers.includes(provider)}
-                  onCheckedChange={(checked) => {
-                    const newProviders = checked
-                      ? [...filters.providers, provider]
-                      : filters.providers.filter(p => p !== provider)
-                    handleFilterChange('providers', newProviders)
-                  }}
-                />
-                <span className="truncate">{provider}</span>
-              </label>
-            ))}
-            {availableProviders.length > 5 && (
-              <p className="text-xs text-muted-foreground">
-                +{availableProviders.length - 5} more providers
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      )}
+      <OptionFilter
+        title="Providers"
+        icon={<Layers className="h-4 w-4" />}
+        hint="All connections shown. Tick providers to show only theirs and the sites they reach."
+        options={providerOptions}
+        selected={filters.providers}
+        onChange={providers => handleFilterChange('providers', providers)}
+      />
 
-      {/* Location Filters */}
-      {availableLocations.length > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm flex items-center space-x-2">
-              <Map className="h-4 w-4" />
-              <span>Locations</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {availableLocations.slice(0, 5).map(location => (
-              <label key={location} className="flex items-center space-x-2 text-xs">
-                <Checkbox
-                  checked={filters.locations.includes(location)}
-                  onCheckedChange={(checked) => {
-                    const newLocations = checked
-                      ? [...filters.locations, location]
-                      : filters.locations.filter(l => l !== location)
-                    handleFilterChange('locations', newLocations)
-                  }}
-                />
-                <span className="truncate">{location}</span>
-              </label>
-            ))}
-            {availableLocations.length > 5 && (
-              <p className="text-xs text-muted-foreground">
-                +{availableLocations.length - 5} more locations
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      )}
+      <OptionFilter
+        title="Locations"
+        icon={<Map className="h-4 w-4" />}
+        hint="All sites shown. Tick locations to show only the sites there."
+        options={locationOptions}
+        selected={filters.locations}
+        onChange={locations => handleFilterChange('locations', locations)}
+      />
     </div>
+  )
+}
+
+
+function toggle<T>(list: T[], value: T, on: boolean): T[] {
+  return on ? (list.includes(value) ? list : [...list, value]) : list.filter(v => v !== value)
+}
+
+/** A list of checkboxes where none ticked means all; every option is listed, the list scrolls when long. */
+function OptionFilter({ title, icon, hint, options, selected, onChange }: {
+  title: string
+  icon: React.ReactNode
+  hint: string
+  options: FilterOption[]
+  selected: string[]
+  onChange: (selected: string[]) => void
+}) {
+  if (options.length === 0) return null
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-sm flex items-center space-x-2">
+          {icon}
+          <span className="flex-1">{title}</span>
+          {selected.length > 0 && (
+            <button type="button" className="text-xs font-normal text-primary hover:underline" onClick={() => onChange([])}>
+              Clear ({selected.length})
+            </button>
+          )}
+        </CardTitle>
+        {selected.length === 0 && <p className="text-xs text-muted-foreground">{hint}</p>}
+      </CardHeader>
+      <CardContent className="space-y-2 max-h-64 overflow-y-auto">
+        {options.map(option => (
+          <label key={option.value} className="flex items-center space-x-2 text-xs">
+            <Checkbox
+              checked={selected.includes(option.value)}
+              onCheckedChange={(checked) => onChange(toggle(selected, option.value, checked === true))}
+            />
+            <span className={`truncate flex-1 ${option.value === '' ? 'italic text-muted-foreground' : ''}`} title={option.label}>{option.label}</span>
+            <span className="text-muted-foreground tabular-nums">{option.count}</span>
+          </label>
+        ))}
+      </CardContent>
+    </Card>
   )
 }

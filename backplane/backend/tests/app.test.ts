@@ -40,7 +40,6 @@ test('the app serves its routes from the database', async t => {
       return {
         buffer: Buffer.from('%PDF-http-contract'),
         fileName: `aaa-site-${options.scope}-${options.generatedAt.slice(0, 10)}.pdf`,
-        layers: options.scope === 'rack-and-stack' ? ['rack'] : [],
         issues: [],
       };
     },
@@ -82,7 +81,7 @@ test('the app serves its routes from the database', async t => {
     { sourceVersion: 5, templateVersion: 'installation@1', profileVersion: null },
   );
   assert.equal(installation.body.data.siteName, 'AAA Site');
-  assert.deepEqual(installation.body.data.layers, ['rack']);
+  assert.equal('layers' in installation.body.data, false);
   assert.deepEqual(installation.body.data.formats, ['html']);
   assert.equal(installation.body.data.status, 'incomplete');
   assert.ok(installation.body.data.issues.some((issue: any) => issue.field === 'site.location'));
@@ -174,13 +173,13 @@ test('the app serves its routes from the database', async t => {
   assert.deepEqual(recordedUnsafeStaging.body.data.files, []);
   assert.equal(JSON.stringify(recordedUnsafeStaging.body).includes('reload now'), false);
 
-  // The old dialog's shipment options generate (without a shipment to list: shipments aren't modelled yet).
+  // The old dialog's shipment preset and section are gone (shipments aren't in the model).
   for (const body of [
     { siteId: sites.body.data.items[0].id, scope: 'staging-with-shipment', formats: ['html'] },
     { siteId: sites.body.data.items[0].id, scope: 'staging-custom', formats: ['html'], sections: ['shipment-bom'] },
   ]) {
-    const generated = await json('/api/outputs/staging', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    assert.notEqual(generated.body.code, 'INVALID_REQUEST', body.scope);
+    const refused = await json('/api/outputs/staging', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    assert.equal(refused.status, 400, body.scope);
   }
   for (const body of [
     { siteId: sites.body.data.items[0].id, scope: 'staging-custom', formats: ['html'], sections: [] },
@@ -333,5 +332,11 @@ test('the app serves its routes from the database', async t => {
   assert.match(archivedOutput.body.message, /siteId.*archived/i);
 
   assert.equal((await fetch(`${base}/api/missing`)).status, 404);
+  // An unknown address inside a route group falls through to the app's 404, for any method.
+  for (const [path, method] of [['/api/sites/AAA-1/nothing', 'GET'], ['/api/fibers/nothing/here', 'POST'], ['/api/warehouse/nothing', 'DELETE'], ['/api/system/nothing', 'GET']] as const) {
+    const missing = await fetch(`${base}${path}`, method === 'GET' ? {} : { method, headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    assert.equal(missing.status, 404, `${method} ${path}`);
+    assert.equal((await missing.json() as any).success, false);
+  }
   assert.equal((await fetch(`${base}/api/users`, { method: 'POST', body: 'wrong' })).status, 415);
 });

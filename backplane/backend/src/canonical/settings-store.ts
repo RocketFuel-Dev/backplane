@@ -18,6 +18,12 @@ export function migrateRunbookContact(db: DatabaseSync): void {
   db.exec('ALTER TABLE organization ADD COLUMN runbook_contact TEXT');
 }
 
+/** Migration 27: drops the login method setting. Its only value was "local", which configs always write anyway. */
+export function migrateDropLoginMethod(db: DatabaseSync): void {
+  const columns = db.prepare('PRAGMA table_info(device_settings)').all().map(c => String(c.name));
+  if (columns.includes('authentication_method')) db.exec('ALTER TABLE device_settings DROP COLUMN authentication_method');
+}
+
 /**
  * Organization and device settings: company details, login accounts with
  * per-device exceptions, and the optional allowlist, SNMP and syslog sections. Passwords and SNMP secrets are

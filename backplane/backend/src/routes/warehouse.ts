@@ -3,7 +3,6 @@ import type { CanonicalStore } from '../canonical/store';
 import { asyncHandler } from '../middleware/errorHandlers';
 import { loadModel } from '../views/model';
 import { inventoryItemsAt } from '../views/sites';
-import { notYet } from './notYet';
 import { addInventory, moveInventory, setItemStatus } from '../services/inventory';
 
 /** Central warehouse inventory (the Warehouse page). */
@@ -33,5 +32,5 @@ export function createWarehouseRoutes(store: CanonicalStore): express.Router {
     res.json({ success: true, message: 'Inventory moved' });
   }));
 
-  return notYet(router);
+  return router;
 }

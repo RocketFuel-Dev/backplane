@@ -7,7 +7,6 @@ import {
   Cable,
   Network,
   Settings,
-  Activity,
   Package,
 } from 'lucide-react'
 import { GlobalSearch } from '@/components/search/GlobalSearch'
@@ -42,16 +41,6 @@ const navigationItems = [
     href: '/topology',
     icon: Network,
   },
-  {
-    title: 'Connections',
-    href: '/connections',
-    icon: Activity,
-  },
-  {
-    title: 'Settings',
-    href: '/settings',
-    icon: Settings,
-  },
 ]
 
 export function AppLayout({ children }: AppLayoutProps) {
@@ -69,7 +58,7 @@ export function AppLayout({ children }: AppLayoutProps) {
             </Link>
           </div>
           <nav className="flex items-center space-x-6 text-sm font-medium">
-            {navigationItems.slice(0, 5).map((item) => {
+            {navigationItems.map((item) => {
               const Icon = item.icon
               const isActive = location.pathname === item.href || 
                              (item.href !== '/' && location.pathname.startsWith(item.href))

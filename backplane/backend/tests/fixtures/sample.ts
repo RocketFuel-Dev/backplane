@@ -53,7 +53,7 @@ export const sample: Deployment = {
       { username: 'admin', role: 'network-admin', privilege_level: 15, description: 'Admin', password: 'admin-password-1' },
       { username: 'ops', role: 'operator', privilege_level: 7, description: 'Operations', hash: `$6$opssalt$${'c'.repeat(86)}` },
     ],
-    deviceSettings: { allowlistIncluded: true, authenticationMethod: 'local' },
+    deviceSettings: { allowlistIncluded: true },
   },
   sites: [
     siteBody('ABC-XY1', 'ABC XY1 DZD', 'XY1', 'active', { hostname: 'SW-ABC', management: INBAND,

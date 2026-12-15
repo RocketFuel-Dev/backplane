@@ -2,7 +2,6 @@ import express from 'express';
 import type { CanonicalStore } from '../canonical/store';
 import { asyncHandler } from '../middleware/errorHandlers';
 import { snmpConfig, syslogConfig } from './settings';
-import { notYet } from './notYet';
 import {
   addSnmpAllowlistEntry, addSyslogHost, createSnmpUser, deleteSnmpUser, deleteSyslogHost, removeSnmpAllowlistEntry, saveSnmp, saveSyslog,
   updateSnmpUser, updateSyslogHost,
@@ -36,5 +35,5 @@ export function createMonitoringRoutes(store: CanonicalStore): express.Router {
   router.put('/syslog/hosts/:index', handle(req => updateSyslogHost(store, req.params.index, req.body ?? {}), hosts, 'Syslog host updated successfully.'));
   router.delete('/syslog/hosts/:index', handle(req => deleteSyslogHost(store, req.params.index), hosts, 'Syslog host deleted successfully.'));
 
-  return notYet(router);
+  return router;
 }

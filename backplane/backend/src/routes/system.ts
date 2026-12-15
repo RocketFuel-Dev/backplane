@@ -6,7 +6,6 @@ import { loadModel } from '../views/model';
 import { activeCircuitIds, fiberDeployment } from '../views/fibers';
 import { siteDeployment } from '../views/sites';
 import { countBy } from '../views/list';
-import { notYet } from './notYet';
 
 const VERSION = '1.0.0';
 
@@ -39,5 +38,5 @@ export function createSystemRoutes(store: CanonicalStore): express.Router {
     });
   }));
 
-  return notYet(router);
+  return router;
 }

@@ -10,7 +10,6 @@ import { FiberDetailPage } from '@/pages/fibers/FiberDetailPage'
 import { FiberCreatePage } from '@/pages/fibers/FiberCreatePage'
 import { FiberEditPage } from '@/pages/fibers/FiberEditPage'
 import { NetworkTopologyPage } from '@/pages/NetworkTopologyPage'
-import { ConnectionsPage } from '@/pages/ConnectionsPage'
 import { WarehousePage } from '@/pages/WarehousePage'
 import SettingsPage from '@/pages/SettingsPage'
 import { Toaster } from '@/components/ui/toaster'
@@ -39,9 +38,6 @@ function App() {
         
         {/* Network Topology */}
         <Route path="/topology" element={<NetworkTopologyPage />} />
-        
-        {/* Connections */}
-        <Route path="/connections" element={<ConnectionsPage />} />
         
         {/* Settings */}
         <Route path="/settings" element={<SettingsPage />} />

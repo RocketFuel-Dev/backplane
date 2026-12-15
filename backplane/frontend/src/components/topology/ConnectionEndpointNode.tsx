@@ -8,13 +8,15 @@ import {
   Zap, 
   AlertCircle, 
   CheckCircle2, 
-  Clock
+  Clock,
+  Wrench
 } from 'lucide-react'
 import { cn } from '@/utils/cn'
+import { typeInfo } from './graph'
 
 export interface ConnectionEndpointData {
   id: string
-  type: 'dia' | 'dzx'
+  type: 'dia' | 'dzx' | 'management_oob'
   name: string
   description: string
   provider: string
@@ -49,17 +51,12 @@ const ConnectionEndpointNode: React.FC<NodeProps<ConnectionEndpointData>> = ({ d
     switch (type) {
       case 'dia': return Globe // Internet connection
       case 'dzx': return Building2 // Exchange building
+      case 'management_oob': return Wrench // Out-of-band management
       default: return Zap
     }
   }
 
-  const getTypeBadgeColor = (type: string) => {
-    switch (type) {
-      case 'dia': return 'bg-blue-100 text-blue-700 border-blue-200'
-      case 'dzx': return 'bg-purple-100 text-purple-700 border-purple-200'
-      default: return 'bg-gray-100 text-gray-700 border-gray-200'
-    }
-  }
+  const getTypeBadgeColor = (type: string) => typeInfo(type)?.badge ?? 'bg-gray-100 text-gray-700 border-gray-200'
 
   const StatusIcon = getStatusIcon(data.status)
   const TypeIcon = getTypeIcon(data.type)
@@ -115,7 +112,7 @@ const ConnectionEndpointNode: React.FC<NodeProps<ConnectionEndpointData>> = ({ d
               )} />
               <div className="min-w-0 flex-1">
                 <Badge className={cn("text-xs h-4", getTypeBadgeColor(data.type))}>
-                  {data.type.toUpperCase()}
+                  {typeInfo(data.type)?.label ?? data.type}
                 </Badge>
               </div>
             </div>

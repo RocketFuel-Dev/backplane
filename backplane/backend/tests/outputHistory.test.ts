@@ -40,7 +40,7 @@ test('v20 upgrades v19 atomically and a colliding migration leaves neither marke
   createSchema(db); db.prepare('INSERT INTO schema_migrations VALUES (19, ?)').run('then'); db.close();
   new CanonicalStore(upgrade).close();
   const upgraded = new DatabaseSync(upgrade);
-  assert.deepEqual(upgraded.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(row => row.version), [19, 20, 21, 22, 23, 24, 25]);
+  assert.deepEqual(upgraded.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(row => row.version), [19, 20, 21, 22, 23, 24, 25, 26, 27]);
   upgraded.close();
 
   const collision = path.join(dir, 'collision.sqlite');
@@ -447,7 +447,7 @@ test('source-builder failures retain sanitized source-less history for every out
       assert.deepEqual(generation.error, { code: 'GENERATION_FAILED', message: `${generation.kind === 'loa' ? 'LOA' : generation.kind[0]!.toUpperCase() + generation.kind.slice(1)} output generation failed` });
       if (generation.kind === 'config') { assert.deepEqual(generation.formats, ['txt']); assert.deepEqual(generation.options, {}); }
       if (generation.kind === 'installation') {
-        assert.deepEqual(generation.formats, ['html']); assert.deepEqual(generation.options, { scope: 'rack-and-stack', layers: ['rack'] });
+        assert.deepEqual(generation.formats, ['html']); assert.deepEqual(generation.options, { scope: 'rack-and-stack' });
       }
       if (generation.kind === 'staging') {
         assert.deepEqual(generation.formats, ['html']);
@@ -458,7 +458,7 @@ test('source-builder failures retain sanitized source-less history for every out
   } finally { store.close(); }
 }));
 
-test('config unsupported cases stay 400 and custom installation history uses rendered layer order', async t => {
+test('config unsupported cases stay 400 and custom installation history keeps its sections in rendered order', async t => {
   const store = new CanonicalStore(':memory:'); const siteId = 'site-options';
   const snapshot = { sites: [{ id: siteId, name: 'Options site' }], circuits: [], archivedRecords: [], devices: [], deviceInstallations: [], deviceHardwareProfiles: [] };
   Object.defineProperty(store, 'snapshot', { value: () => snapshot });
@@ -476,11 +476,14 @@ test('config unsupported cases stay 400 and custom installation history uses ren
   assert.deepEqual(config.data.files, []);
 
   const installationResponse = await fetch(`${base}/installation`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ siteId, scope: 'installation-custom', formats: ['html'], layers: ['verification', 'rack'] }) });
+    body: JSON.stringify({ siteId, scope: 'installation-custom', formats: ['html'], sections: ['verification-commands', 'rack-diagram'] }) });
   const installation = await installationResponse.json() as any;
-  assert.equal(installationResponse.status, 201); assert.deepEqual(installation.data.layers, ['rack', 'verification']);
+  assert.equal(installationResponse.status, 201); assert.deepEqual(installation.data.sections, ['rack-diagram', 'verification-commands']);
   const retained = await fetch(`${base}/${installation.data.id}`).then(response => response.json()) as any;
-  assert.deepEqual(retained.data.layers, ['rack', 'verification']);
+  assert.deepEqual(retained.data.sections, ['rack-diagram', 'verification-commands']);
+  const withLayers = await fetch(`${base}/installation`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ siteId, scope: 'installation-custom', formats: ['html'], layers: ['rack'] }) });
+  assert.equal(withLayers.status, 400);
 });
 
 test('cursor rows receive full integrity validation without disclosing corruption canaries', async t => {

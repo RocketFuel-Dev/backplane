@@ -6,7 +6,7 @@ import { cn } from '@/utils/cn'
 export interface FiberEdgeData {
   id: string
   name: string
-  type: 'dia' | 'wave' | 'dzx'
+  type: 'dia' | 'wave' | 'dzx' | 'management_oob'
   provider: string
   bandwidth: string
   status: 'active' | 'pending' | 'maintenance' | 'decommissioned'

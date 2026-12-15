@@ -60,6 +60,12 @@ const item = (type, model, extra) => ({ type, model, received_date: '2026-11-01T
 const optic = (model, serial, partNumber) => item('transceiver', model, { manufacturer: 'Arista', serial_number: serial, part_number: partNumber });
 const cables = (model, quantity, partNumber) => item('cable', model, { manufacturer: 'Corning', part_number: partNumber, total_quantity: quantity, available_quantity: quantity, in_use_quantity: 0 });
 
+/** Stock for a site, as the screens add it: into the warehouse, then moved to the site. */
+async function stock(siteId, body) {
+  const added = await call('POST', '/warehouse/inventory', body);
+  await call('POST', `/warehouse/inventory/${encodeURIComponent(added.id)}/move`, { to: siteId, quantity: body.total_quantity ?? 1, reason: 'Demo stock' });
+}
+
 /** The site's inventory as a list, and an item in it. */
 const inventory = async id => Object.values(await call('GET', `/sites/${id}/inventory`));
 const find = (items, test, what) => { const found = items.find(test); if (!found) throw new Error(`No ${what} in the inventory`); return found.id; };
@@ -114,7 +120,7 @@ async function main() {
     cables('LC/LC SM 2m', 6, 'CORNING-LCLC-2M-A'), cables('LC/LC SM 2m', 4, 'FS-LCLC-2M-B'), cables('Cat6 1m', 4, 'CAT6-1M'),
     item('device', 'Mini SFP-to-RJ45 Media Converter', { manufacturer: 'Generic', serial_number: 'DEMO-M-MC-1', part_number: 'MC-SFP-RJ45' }),
     item('device', 'Rack Chassis - Mini Media Converter Rack Mount', { manufacturer: 'Generic', serial_number: 'DEMO-M-CH-1' }),
-  ]) await call('POST', `/sites/${multi}/inventory`, body);
+  ]) await stock(multi, body);
   say('inventory: optics, adapter, cables with two part numbers, a converter and its chassis');
 
   // Devices: a second 32S (out-of-band management), the converter from stock, a planned converter, a server.
@@ -159,7 +165,7 @@ async function main() {
     optic('RJ45-100BASE-TX', 'DEMO-C-RJ-1', 'SFP-1G-T-AR'),
     optic('QSFP-100G-LR4', 'DEMO-C-LR4-1', 'QSFP-100G-LR4-AR'), optic('QSFP-100G-LR4', 'DEMO-C-LR4-2', 'QSFP-100G-LR4-AR'),
     cables('LC/LC SM 2m', 6, 'CORNING-LCLC-2M-A'), cables('Cat6 1m', 6, 'CAT6-1M'),
-  ]) await call('POST', `/sites/${conv}/inventory`, body);
+  ]) await stock(conv, body);
   const csw = (await call('GET', `/sites/${conv}`)).devices.find(d => d.kind === 'switch').id;
   const mcA = (await call('POST', `/sites/${conv}/devices`, { kind: 'converter', hostname: 'DEMO-CONV-MCA', model: 'Mini SFP-to-RJ45 Media Converter', serial: 'SN-MCA', rack_unit: '40' })).id;
   const mcB = (await call('POST', `/sites/${conv}/devices`, { kind: 'converter', hostname: 'DEMO-CONV-MCB', model: 'Mini SFP-to-RJ45 Media Converter', serial: 'SN-MCB' })).id;

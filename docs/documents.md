@@ -35,12 +35,103 @@ A stored document never contains secrets. Placeholders are filled in only when t
 
 ## Runbook scopes and presets
 
-> TODO: the scopes and presets, and what each section covers:
-> - Installation scopes: `installation-full`, `installation-custom`, `physical-only`, `patching`,
->   `rack-and-dia`, `rack-and-stack`.
-> - Staging presets: `staging-full`, `staging-minimal`, `staging-config-only`, `staging-eos-update`,
->   `staging-custom`.
+A runbook is generated for a **scope**: a preset list of sections, or a custom selection. Every runbook starts with
+an overview (site, device, the scope's description) and ends with a sign-off; the sections come in between, always
+in the order of the tables below, whatever order they were picked in. The installation runbook's config appendix
+comes after the sign-off.
+
+### Installation runbook
+
+| Section | Label on the Documents tab | What it covers |
+|---|---|---|
+| `rack-diagram` | Rack Diagram | A drawing of the planned rack layout |
+| `physical-installation` | Physical Installation | Delivery and serial checks, mounting the switch, placing the site's other equipment |
+| `power-installation` | Power Installation | Connecting both power circuits and checking the power supplies |
+| `environmental-checks` | Environmental Checks | Temperature, airflow and fans |
+| `patch-matrix-full` | Patch Matrix (Full) | Every connection, panel port to device port, with each fiber's details |
+| `patch-matrix-partial` | Patch Matrix (Partial) | Only the connections ticked as new work, with the installed ones as context. Left out when the full matrix is in. |
+| `installation-console-setup` | Console Setup | Console connection, first boot and serial number check |
+| `network-config-overview` | Network Config Overview | The management type, DIA addressing and each wave's addresses |
+| `configuration-deployment` | Configuration Verification & Deployment | Checking the loaded config and applying it |
+| `connectivity-testing` | Connectivity Testing | Pings to each DIA gateway and DNS server and each wave neighbour |
+| `management-access` | Management Access | The management address, allowlist and accounts, and checking SSH access |
+| `inventory-verification` | Site Inventory Status | Devices, optics and cables recorded at the site |
+| `verification-commands` | Verification Commands | Show commands and expected results: system, interfaces, ACLs, routes, SSH |
+| `appendix-config` | Appendix: Configuration | The full production config, at the end |
+
+| Scope | Label | Sections | Needs |
+|---|---|---|---|
+| `installation-full` | Full Installation | All except the partial patch matrix and the inventory | 32S |
+| `rack-and-stack` | Rack and Stack | Rack diagram, physical, power, environmental | |
+| `rack-and-dia` | Rack and Stack + DIA | Rack and stack, then the partial patch matrix, connectivity, management access and the config appendix | 32S, connections |
+| `patching` | Fiber Patching | Partial patch matrix, connectivity, verification commands | connections |
+| `configuration` | Configuration Deployment | Network overview, configuration, connectivity, verification, management access, config appendix | 32S |
+| `verification` | Verification Only | Verification commands, management access | |
+| `physical-only` | Physical Tasks Only | Rack diagram, physical, power, full patch matrix, environmental | |
+| `network-only` | Network Tasks Only | Network overview, full patch matrix, configuration, connectivity, verification, management access, config appendix | 32S |
+| `installation-custom` | Custom Installation | Any sections you pick | Depends on the sections |
+
+- **32S:** the scope includes the production config, which exists only for an Arista 7280CR3A-32S.
+- **Connections:** you tick at least one connection: those are the new work, and the other installed connections are
+  shown as context. A custom runbook asks for them when it includes the partial patch matrix.
+
+### Staging runbook
+
+| Section | Label on the Documents tab | What it covers |
+|---|---|---|
+| `console-setup` | Console Setup | Console connection, first boot and serial number check |
+| `hardware-verification` | Hardware Verification | Power supplies, temperature and fans before staging |
+| `inventory-verification` | Site Inventory Status | Devices, optics and cables recorded at the site |
+| `cable-inventory-testing` | Cable Inventory & Testing | The optics and cables each interface needs |
+| `eos-management` | EOS Management | Checking the EOS version and updating it if needed |
+| `production-config-deployment` | Production Config | Loading and checking the production config |
+| `config-backup-usb` | Config Backup | Saving the config and preparing the USB drive for the installers |
+| `staging-verification` | Staging Verification | The pre-dispatch checklist |
+| `installation-handoff` | Installation Handoff | What the installation team needs to know |
+
+`staging-overview` and `staging-signoff` are also section IDs, but the overview and sign-off are always included.
+
+| Preset | Label | Sections | Needs |
+|---|---|---|---|
+| `staging-full` | Full Staging | Console, hardware, cable inventory, EOS, production config, backup, verification, handoff | 32S |
+| `staging-minimal` | Minimal Staging | Console, hardware, verification | |
+| `staging-config-only` | Config Staging | Console, production config, backup, verification | 32S |
+| `staging-eos-update` | EOS Update Staging | Console, EOS, production config, verification | 32S |
+| `staging-custom` | Custom Staging | Any sections you pick | Depends on the sections |
+
+`GET /api/outputs/capabilities` returns these lists for a site, with the reason when a scope or section isn't
+available there. The Documents tab shows the same.
 
 ## Changing a template
 
-> TODO: where each section's text lives, how to change it, and how to check the result.
+The documents are TypeScript functions that write HTML, not template files. Each section is one function, named after
+it, in `backplane/backend/src/outputs/`:
+
+| Document | File | Notes |
+|---|---|---|
+| Installation runbook | `renderInstallationRunbook.ts` | `SCOPES` holds the presets, `ORDER` the section order; `overview` and `signOff` are the start and end |
+| Staging runbook | `renderStagingRunbook.ts` | The same layout |
+| Shared runbook parts | `runbookHtml.ts` | Console setup, site inventory, the page frame and footer, and the HTML helpers (`h`, `p`, `ul`, `table`, `code`, `field`, `box`) |
+| Rack diagram | `renderRackDiagram.ts` | |
+| Production config | `renderProductionConfig.ts` | Also the config appendix and the staging config section |
+| LOA | `renderLoa.ts` | |
+| Look | `runbookStylesheet.ts`, `loaStylesheet.ts` | The CSS, used for both the HTML and the PDF |
+| PDF | `renderHtmlPdf.ts`, `render*Pdf.ts` | Prints the HTML with headless Chromium |
+| Markdown download | `runbookMarkdown.ts` | Turns the runbook HTML into Markdown; it only knows the elements the renderers write |
+
+Everything a document prints comes from the site's document view (`outputs/buildSiteOutputView.ts`, typed in
+`shared/outputView.ts`). To show a new fact, add it to the view first, then use it in the section.
+
+To change a section:
+
+1. Edit its function. Escape every value from the model with `esc` or `val` (the helpers in `runbookHtml.ts` do).
+   A value that goes into a command the technician pastes must be checked first, as the config and the staging
+   runbook do: they refuse a hostname or EOS version that would add a command of its own.
+2. A new section needs an ID in `INSTALLATION_SECTIONS` or `STAGING_SECTIONS`, an entry in `ORDER`, a label in
+   `routes/outputs.ts`, and the presets that should include it. The output history checks stored scopes against its
+   own list in `canonical/output-history.ts`, so a new scope goes there too.
+3. Run the tests: `backend/tests/runbooks.test.ts` renders every scope and section on every sample site and checks the
+   full runbook's content and order. The config, LOA and staging PDF have tests of their own (`outputConfig`,
+   `loa.contract`, `stagingRunbookPdf`). Update the expected text where the change is intended.
+4. Look at the result: `scripts/dev.sh start`, then `scripts/dev.sh demo`, and generate the document on a demo
+   site's Documents tab in HTML and PDF.

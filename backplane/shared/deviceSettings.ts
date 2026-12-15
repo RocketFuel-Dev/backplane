@@ -14,9 +14,6 @@ export const EOS_ROLE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 export const EOS_ROLE_HINT = 'Letters, digits, "_" or "-", starting with a letter or digit (up to 64)';
 
 export const DEVICE_SETTING_GROUPS = [
-  { title: 'Login', fields: [
-    { key: 'authenticationMethod', label: 'Login method', input: { kind: 'choice', options: ['local'] } },
-  ] },
   { title: 'SNMP', fields: [
     { key: 'snmpViewName', label: 'View name', input: text(64, 'e.g. MONITOR') },
     { key: 'snmpGroupName', label: 'Group name', input: text(64, 'e.g. NMS') },
