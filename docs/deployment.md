@@ -103,8 +103,8 @@ The build cache grows with every upgrade: clear it with `docker builder prune -f
 
 To keep builds off the server, build the image elsewhere (CI, a workstation) for the server's platform
 (`docker build --platform linux/amd64 -t <registry>/backplane:<version> .`), push it to a registry (GHCR, ECR), and on
-the server replace `build: .` in `compose.yaml` with that image name and run `docker compose pull && docker compose up
--d`. The server then needs neither the build memory nor the repository, only access to the registry.
+the server, in `compose.yaml`, remove `build: .` and set `image:` to that name, then run `docker compose pull && docker
+compose up -d`. The server then needs neither the build memory nor the repository, only access to the registry.
 
 ## Example: AWS Lightsail
 
