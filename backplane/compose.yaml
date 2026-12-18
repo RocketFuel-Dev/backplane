@@ -5,6 +5,8 @@ services:
     build: .
     image: backplane
     restart: unless-stopped
+    # Time to finish requests (up to 30 s) and close the PDF browser (up to 30 s) before Docker kills it.
+    stop_grace_period: 75s
     ports:
       - "127.0.0.1:3001:3001"   # localhost only: there is no login, put your own access control in front
     volumes:

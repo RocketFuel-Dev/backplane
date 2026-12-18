@@ -22,7 +22,7 @@ or without Compose:
 
 ```sh
 docker build -t backplane .
-docker run -d --name backplane -p 127.0.0.1:3001:3001 -v backplane-data:/data backplane
+docker run -d --name backplane --stop-timeout 75 -p 127.0.0.1:3001:3001 -v backplane-data:/data backplane
 ```
 
 - **Data:** the database and the key are in the `/data` volume. Compose names it after its folder,
@@ -30,6 +30,8 @@ docker run -d --name backplane -p 127.0.0.1:3001:3001 -v backplane-data:/data ba
   files.
 - **The image** holds the built app and Chromium's headless shell for PDFs. It runs as the `node` user. With a bind
   mount instead of a volume, the folder must be writable by that user (uid 1000).
+- **Stopping:** the app finishes its requests and closes the PDF browser, which can take up to a minute. Compose's
+  `stop_grace_period` and the `--stop-timeout` above give it 75 seconds before Docker kills it.
 - **Settings:** the [environment variables](configuration.md) can be passed with `-e` or Compose's `environment:`;
   the image already sets the database, key, host and port.
 - **Health:** the image's healthcheck calls `/health`.
