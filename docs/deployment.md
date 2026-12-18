@@ -184,14 +184,23 @@ line shows your sites: an empty database passes `integrity_check` too.
 
 Copy the backups off the server: they hold the key.
 
-**To restore**, stop the app and copy both files into the volume, owned by the `node` user:
+**To restore**, first back up the current data as above: that's the way back if the restore goes wrong. Then check
+the backup to restore and copy both files into the volume, owned by the `node` user:
 
 ```sh
+B=~/backups/20261218T120000Z                                 # the backup to restore
+ls "$B"                                                      # backplane.sqlite and secret.key
+sqlite3 -readonly "$B/backplane.sqlite" 'SELECT count(*) FROM sites'   # the number of sites
 docker compose down
-docker run --rm -u 0 -v backplane_backplane-data:/data -v "$B":/in:ro --entrypoint sh backplane \
-  -c 'rm -f /data/backplane.sqlite-journal && cp /in/backplane.sqlite /in/secret.key /data/ && chown node:node /data/* && chmod 600 /data/*'
-docker compose up -d
+docker run --rm -u 0 -v backplane_backplane-data:/data -v "$B":/in:ro --entrypoint sh backplane -c '
+  test -s /in/backplane.sqlite && test -s /in/secret.key &&
+  rm -f /data/backplane.sqlite-journal && cp /in/backplane.sqlite /in/secret.key /data/ &&
+  chown node:node /data/* && chmod 600 /data/*' && docker compose up -d
 ```
+
+If either file is missing, nothing is copied and the app stays stopped; `docker compose up -d` starts it again on the
+current data. The journal is removed so SQLite doesn't apply the old database's unfinished changes to the restored
+one. On start, the app's log (`docker compose logs backplane`) warns if the stored secrets don't match the key.
 
 **Disk snapshots** (Lightsail's automatic snapshots, a cloud provider's volume snapshots) capture the whole server
 at one moment, as if it had lost power. SQLite recovers from that, so a snapshot is a good way to rebuild the server.
