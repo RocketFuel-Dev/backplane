@@ -80,8 +80,6 @@ export class CanonicalStore {
       const current = Number(this.db.prepare('SELECT max(version) AS version FROM schema_migrations').get()!.version);
       const known = MIGRATIONS.length ? MIGRATIONS[MIGRATIONS.length - 1]![0] : SCHEMA_VERSION;
       if (current > known) throw new Error('Database schema is newer than this application');
-      // Only rows left pending by a previous process exist at this point; requests have not started yet.
-      recoverPendingOutputGenerations(this.db, new Date().toISOString());
       this.db.exec('COMMIT');
     } catch (error) {
       try { this.db.exec('ROLLBACK'); } catch { /* BEGIN may have failed. */ }
@@ -223,6 +221,15 @@ export class CanonicalStore {
 
   /** Output history deliberately bypasses write(): snapshots, options and BLOBs never enter change_log. */
   createOutputGeneration(input: OutputGenerationInput): void { insertOutputGeneration(this.db, input); }
+
+  /**
+   * Marks the generations a previous process left pending as interrupted. The server calls it once it holds its port
+   * and before it answers a request, so a second process started on the same database by mistake, which can't get the
+   * port, leaves the running one's generations alone.
+   */
+  recoverInterruptedOutputGenerations(at = new Date().toISOString()): void {
+    this.transaction(() => recoverPendingOutputGenerations(this.db, at));
+  }
   createFailedOutputGeneration(input: FailedOutputGenerationInput): void { insertFailedOutputGeneration(this.db, input); }
   finalizeOutputGeneration(id: string, status: 'completed' | 'incomplete', issues: unknown[], files: OutputFileInput[], at: string): void {
     finalizeOutputGeneration(this.db, id, status, issues, files, at);

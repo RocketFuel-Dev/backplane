@@ -79,6 +79,8 @@ test('source and artifact bytes survive reopen without entering change_log, and 
   store.close();
 
   store = new CanonicalStore(file);
+  assert.equal(store.outputGeneration('pending')!.status, 'pending', 'opening the database alone recovers nothing');
+  store.recoverInterruptedOutputGenerations();
   const done = store.outputGeneration('done', true)!;
   assert.equal(done.source!.site.name, 'Original site');
   assert.equal(store.outputFile('done', 'file-a')!.content.toString(), bytes.toString());

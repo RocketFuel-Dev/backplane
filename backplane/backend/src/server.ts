@@ -96,7 +96,11 @@ export async function startServer(options: ServerOptions): Promise<{ server: htt
   try {
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
-      server.listen(options.port, options.host, () => { server.removeListener('error', reject); resolve(); });
+      server.listen(options.port, options.host, () => {
+        server.removeListener('error', reject);
+        // Now the port is ours and no request has been read yet (this runs before the next turn of the event loop).
+        try { store.recoverInterruptedOutputGenerations(); resolve(); } catch (error) { server.close(); reject(error); }
+      });
     });
   } catch (error) { store.close(); throw error; }
   let closePromise: Promise<void> | undefined;

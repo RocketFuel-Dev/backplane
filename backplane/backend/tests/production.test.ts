@@ -10,6 +10,8 @@ import { test } from 'node:test';
 import { createApp } from '../src/app';
 import { CanonicalStore } from '../src/canonical/store';
 import { openDatabase } from '../src/database';
+import { startServer } from '../src/server';
+import type { SiteOutputView } from '../../shared/outputView';
 import { loadSecretKey, sealSecret } from '../src/secrets/crypto';
 import { DEFAULT_LOA_LOGO, loaLogoFromEnv, readLoaLogo } from '../src/outputs/loaLogo';
 
@@ -91,6 +93,32 @@ test('a start warns when the stored secrets need a different key or the key file
   rmSync(key);
   open(key);
   assert.match(String(warnings[1]), /^The 1 stored secrets can't be read: /);
+}));
+
+test("a second server on the same database can't get the port and leaves the running one's generations pending", withDir(async dir => {
+  const dbPath = join(dir, 'backplane.sqlite');
+  const view = {
+    version: 5, source: { siteId: 'site-a' }, organization: { legalName: null, shortName: null, address: null, primaryContact: null, signatory: null },
+    site: { name: 'Site A', code: null, displayName: null, location: null, rackLocation: null, rackDimensions: null, deployedDate: null, status: null },
+    facility: { provider: null, facilityId: null, address: null, cage: null, cabinet: null, demarcPanel: null }, power: null, device: null,
+    panels: [], connections: [], connectionDiagnostics: [], circuits: [], management: { type: 'unknown', routerIp: null, oob: null },
+    settings: { accounts: [], allowlist: null, snmp: null, syslog: null }, inventory: [],
+  } as unknown as SiteOutputView;
+  const status = () => { const s = new CanonicalStore(dbPath); try { return s.outputGeneration('gen-1')!.status; } finally { s.close(); } };
+  const running = await startServer({ dbPath, port: 0, host: '127.0.0.1', webDir: null });
+  try {
+    const port = (running.server.address() as AddressInfo).port;
+    const writer = new CanonicalStore(dbPath);
+    writer.transaction(() => writer.createOutputGeneration({ id: 'gen-1', kind: 'config', siteId: 'site-a', siteName: 'Site A', circuitId: null,
+      scope: null, formats: ['txt'], options: {}, source: view, templateVersion: 'config@1', profileVersion: null, createdAt: new Date().toISOString() }));
+    writer.close();
+    await assert.rejects(startServer({ dbPath, port, host: '127.0.0.1', webDir: null }), /EADDRINUSE/);
+    assert.equal(status(), 'pending', 'the running server is still generating it');
+  } finally { await running.close(); }
+  // A later start, on its own port, finds it left pending and marks it interrupted.
+  const next = await startServer({ dbPath, port: 0, host: '127.0.0.1', webDir: null });
+  await next.close();
+  assert.equal(status(), 'failed');
 }));
 
 test('BACKPLANE_LOA_LOGO: the built-in logo by default, "none", or a PNG, JPEG or SVG file up to 1 MB', withDir(dir => {
