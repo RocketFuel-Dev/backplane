@@ -33,11 +33,19 @@ export const world: Deployment = {
 export interface World { store: CanonicalStore; m: () => Model; site: (code: string) => string; circuit: (code: string) => string }
 
 /** Runs `fn` against a fresh in-memory copy of the world. */
+function worldIn(store: CanonicalStore): World {
+  build(store, world);
+  const m = () => loadModel(store);
+  return { store, m, site: code => m().siteByCode.get(code.toLowerCase())!, circuit: code => m().circuitByCode.get(code.toLowerCase())! };
+}
+
 export function withWorld(fn: (w: World) => void): void {
   const store = new CanonicalStore(':memory:');
-  try {
-    build(store, world);
-    const m = () => loadModel(store);
-    fn({ store, m, site: code => m().siteByCode.get(code.toLowerCase())!, circuit: code => m().circuitByCode.get(code.toLowerCase())! });
-  } finally { store.close(); }
+  try { fn(worldIn(store)); } finally { store.close(); }
+}
+
+/** withWorld for a test that awaits (requests to the app, say). */
+export async function withWorldAsync(fn: (w: World) => Promise<void>): Promise<void> {
+  const store = new CanonicalStore(':memory:');
+  try { await fn(worldIn(store)); } finally { store.close(); }
 }

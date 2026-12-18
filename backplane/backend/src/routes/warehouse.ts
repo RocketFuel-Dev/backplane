@@ -1,6 +1,6 @@
 import express from 'express';
 import type { CanonicalStore } from '../canonical/store';
-import { asyncHandler } from '../middleware/errorHandlers';
+import { asyncHandler, createNotFoundError } from '../middleware/errorHandlers';
 import { loadModel } from '../views/model';
 import { inventoryItemsAt } from '../views/sites';
 import { addInventory, moveInventory, setItemStatus } from '../services/inventory';
@@ -23,6 +23,10 @@ export function createWarehouseRoutes(store: CanonicalStore): express.Router {
   }));
 
   router.patch('/inventory/:itemId/status', asyncHandler(async (req: any, res: any) => {
+    // As on a site's inventory: only an item that is here (a stale page's item may have moved since).
+    const m = loadModel(store);
+    const warehouse = m.s.inventoryLocations.find(l => l.kind === 'warehouse');
+    if (!warehouse || !(req.params.itemId in inventoryItemsAt(m, warehouse.id))) throw createNotFoundError('Inventory item in the warehouse', req.params.itemId);
     setItemStatus(store, req.params.itemId, String(req.body?.status ?? ''));
     res.json({ success: true, message: 'Inventory status updated' });
   }));

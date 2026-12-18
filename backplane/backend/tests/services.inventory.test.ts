@@ -3,9 +3,12 @@ import { test } from 'node:test';
 import { addInventory, assignInventory, moveInventory, setItemStatus } from '../src/services/inventory';
 import { assignPort, setConnectionStatus, unassignPort } from '../src/services/patchMatrix';
 import { inventoryItemsAt, siteInventoryItems } from '../src/views/sites';
-import { withWorld, type World } from './fixtures/world';
+import { withWorld, withWorldAsync, type World } from './fixtures/world';
 import { CanonicalStore } from '../src/canonical/store';
 import { loadModel } from '../src/views/model';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { createApp } from '../src/app';
 
 /** The inventory actions (services/inventory.ts). */
 
@@ -131,6 +134,27 @@ test('cables with none left at a location are not listed there; adding the model
   addInventory(w.store, { type: 'cable', model: stock.model, total_quantity: 2 }, null);
   assert.deepEqual([cables(w, null)!.id, cables(w, null)!.total_quantity], [stock.id, 2]);
 }));
+
+test("a status change through the warehouse or a site's page is refused for an item that has moved away", async () => {
+  await withWorldAsync(async w => {
+    const server = http.createServer(createApp(w.store, {}, null));
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
+    const status = (path: string, value: string) => fetch(base + path, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: value }) }).then(r => r.status);
+    try {
+      addInventory(w.store, { type: 'transceiver', model: 'QSFP-100G-LR4', serial_number: 'W-1' }, null);
+      const id = item(w, null, 'W-1').id;
+      assert.equal(await status(`/warehouse/inventory/${id}/status`, 'damaged'), 200);
+      moveInventory(w.store, id, null, { to: 'AAA-1' });
+      assert.equal(await status(`/warehouse/inventory/${id}/status`, 'available'), 404);
+      assert.equal(item(w, 'AAA-1', 'W-1').status, 'damaged', 'unchanged');
+      assert.equal(await status(`/sites/BBB-2/inventory/${id}/status`, 'available'), 404);
+      assert.equal(await status(`/sites/AAA-1/inventory/${id}/status`, 'available'), 200);
+    } finally {
+      server.closeAllConnections(); await new Promise(resolve => server.close(resolve));
+    }
+  });
+});
 
 test('a new database gets its warehouse with the first item added there', () => {
   const store = new CanonicalStore(':memory:');
