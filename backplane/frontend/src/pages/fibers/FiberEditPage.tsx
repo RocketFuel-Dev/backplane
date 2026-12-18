@@ -4,6 +4,7 @@ import { useFiber, useUpdateFiber } from '@/api/hooks'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, AlertCircle, Cable } from 'lucide-react'
+import { useToast } from '@/hooks/use-toast'
 
 export function FiberEditPage() {
   const { id } = useParams<{ id: string }>()
@@ -11,6 +12,7 @@ export function FiberEditPage() {
   const [searchParams] = useSearchParams()
   const { data: fiber, isLoading, error } = useFiber(id!)
   const updateFiberMutation = useUpdateFiber()
+  const { toast } = useToast()
 
   // Get the initial step from URL parameters
   const stepParam = searchParams.get('step')
@@ -33,9 +35,8 @@ export function FiberEditPage() {
       console.log('Fiber update successful, navigating to fiber detail page')
       // Navigate back to fiber detail page
       navigate(`/fibers/${id}`)
-    } catch (error) {
-      // Error handling is managed by the mutation
-      console.error('Failed to update fiber:', error)
+    } catch (error: any) {
+      toast({ title: 'The fiber was not saved', description: error?.message ?? String(error), variant: 'destructive' })
     }
   }
 

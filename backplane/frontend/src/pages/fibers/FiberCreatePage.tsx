@@ -3,10 +3,12 @@ import { FiberForm } from '@/components/forms/FiberForm'
 import { useCreateFiber } from '@/api/hooks'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useToast } from '@/hooks/use-toast'
 
 export function FiberCreatePage() {
   const navigate = useNavigate()
   const createFiberMutation = useCreateFiber()
+  const { toast } = useToast()
 
   const handleSubmit = async (data: any) => {
     try {
@@ -28,9 +30,8 @@ export function FiberCreatePage() {
         // Navigate to the created fiber's detail page
         navigate(`/fibers/${result.id}`)
       }
-    } catch (error) {
-      // Error handling is managed by the mutation
-      console.error('Failed to create fiber:', error)
+    } catch (error: any) {
+      toast({ title: 'The fiber was not created', description: error?.message ?? String(error), variant: 'destructive' })
     }
   }
 

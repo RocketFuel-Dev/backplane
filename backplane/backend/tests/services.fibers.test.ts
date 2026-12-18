@@ -84,3 +84,21 @@ test('an out-of-band line is recorded on the management of the switch at its sit
   assert.equal(circuitType(w.m(), w.circuit('DIA-7')), 'management_oob');
   assert.deepEqual(w.m().s.networkContexts.filter(c => c.managementPaths.some(p => p.circuitId === w.circuit('DIA-7'))).map(c => c.deviceId), [other]);
 }));
+
+test("a new out-of-band line doesn't take over a switch that has one; patching it to the switch's management port does", () => withWorld(w => {
+  const aaa = w.site('AAA-1');
+  const sw = addDevice(w.store, aaa, { kind: 'switch', model: 'Arista 7280CR3A-32S', hostname: 'SW-AAA-OOB',
+    management: { type: 'oob_dedicated', oob_ip: '192.0.2.2/30', oob_gateway: '192.0.2.1', oob_interface: 'Management1' } });
+  const lineOf = () => w.m().s.networkContexts.find(c => c.deviceId === sw && c.managementPaths.some(p => p.intent === 'oob'))!
+    .managementPaths.find(p => p.intent === 'oob')!.circuitId;
+  const first = createFiber(w.store, { id: 'OOB-1', metadata: { name: 'OOB line', type: 'management_oob' }, endpoints: [{ site_id: 'AAA-1' }] });
+  const second = { id: 'OOB-2', metadata: { name: 'New OOB line', type: 'management_oob' }, endpoints: [{ site_id: 'AAA-1' }] };
+  assert.throws(() => createFiber(w.store, second), (e: any) => e.statusCode === 409 && /SW-AAA-OOB has OOB-1.*patch the new line/.test(e.message));
+  assert.equal(lineOf(), first, 'the switch keeps its line');
+  assert.equal(w.m().s.circuits.some(c => w.m().circuitCode.get(c.id) === 'OOB-2'), false, 'nothing saved');
+  // Saved as a DIA and patched to the management port, it replaces the line on purpose.
+  createFiber(w.store, { ...second, metadata: { ...second.metadata, type: 'dia' } });
+  assignPort(w.store, aaa, { fiberId: 'OOB-2', patchPanelPort: 'Port 2', switchInterface: 'Management1', deviceId: sw });
+  assert.equal(lineOf(), w.circuit('OOB-2'));
+  assert.equal(circuitType(w.m(), first), 'dia');
+}));

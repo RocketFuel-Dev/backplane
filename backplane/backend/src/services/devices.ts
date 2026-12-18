@@ -216,18 +216,28 @@ export function applyOob(store: CanonicalStore, tx: Tx, deviceId: string, input:
 }
 
 /**
- * Makes a DIA circuit the out-of-band line of a switch at the site: `deviceId`'s when given, else the site's first
- * switch with out-of-band management, one without a line first. The line is recorded on the switch's management (its
- * MGMT setup's management path), which is what makes the circuit show as management_oob. A circuit is one switch's
- * line, and a switch has one line. Returns false when no switch there has out-of-band management.
+ * Makes a DIA circuit the out-of-band line of a switch at the site: `deviceId`'s when given (replacing its line, as
+ * patching to its management port does), else a switch there with out-of-band management and no line yet. The line is
+ * recorded on the switch's management (its MGMT setup's management path), which is what makes the circuit show as
+ * management_oob. A circuit is one switch's line, and a switch has one line. Returns false when no switch there has
+ * out-of-band management; without `deviceId`, refuses when every one already has its line.
  */
 export function linkOobLine(store: CanonicalStore, tx: Tx, circuitId: string, siteId: string, deviceId: string | null = null): boolean {
   const m = loadModel(store);
   const candidates = siteDevices(m, siteId).filter(d => d.device.kind === 'switch' && (!deviceId || d.device.id === deviceId))
     .map(d => oobContext(m, d.device.id)).filter((c): c is NonNullable<typeof c> => !!c && c.managementPaths.some(p => p.intent === 'oob'));
+  if (candidates.length === 0) return false;
   const chosen = candidates.find(c => c.managementPaths.some(p => p.intent === 'oob' && p.circuitId === circuitId))
-    ?? candidates.find(c => c.managementPaths.every(p => p.intent !== 'oob' || !p.circuitId)) ?? candidates[0];
-  if (!chosen) return false;
+    ?? candidates.find(c => c.managementPaths.every(p => p.intent !== 'oob' || !p.circuitId))
+    ?? (deviceId ? candidates[0] : undefined);
+  if (!chosen) {
+    const lines = candidates.map(c => {
+      const line = c.managementPaths.find(p => p.intent === 'oob' && p.circuitId)!.circuitId!;
+      return `${m.s.devices.find(d => d.id === c.deviceId)?.name ?? 'a switch'} has ${m.circuitCode.get(line) ?? line}`;
+    });
+    throw new AppError(`Every switch here with out-of-band management already has its line (${lines.join('; ')}). To replace one, `
+      + 'patch the new line to that switch\'s management port in the patch matrix, or save the current line as a DIA first.', 409);
+  }
   for (const ctx of m.s.networkContexts) {
     const paths = ctx.managementPaths.map(p => p.intent !== 'oob' ? p
       : ctx.id === chosen.id ? { ...p, circuitId } : p.circuitId === circuitId ? { ...p, circuitId: null } : p);
