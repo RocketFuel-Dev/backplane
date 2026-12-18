@@ -16,6 +16,11 @@ export function readSecret(db: DatabaseSync, name: string): SealedSecret | null 
   return r ? { name: String(r.name), ciphertext: String(r.ciphertext), iv: String(r.iv), tag: String(r.tag), keyFingerprint: String(r.key_fingerprint) } : null;
 }
 
+/** The fingerprint of the key each secret was sealed with (no values), to check the key file against. */
+export function secretKeyFingerprints(db: DatabaseSync): string[] {
+  return db.prepare('SELECT key_fingerprint FROM secrets').all().map(r => String(r.key_fingerprint));
+}
+
 /** Names and timestamps only, for status displays. */
 export function listSecrets(db: DatabaseSync): { name: string; updatedAt: string }[] {
   return db.prepare('SELECT name, updated_at FROM secrets ORDER BY name').all().map(r => ({ name: String(r.name), updatedAt: String(r.updated_at) }));

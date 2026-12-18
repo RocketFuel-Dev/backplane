@@ -6,7 +6,7 @@ import { bulkStockSnapshot } from './bulk-stock-read';
 import { allocationSnapshot } from './allocation-read';
 import { hardwareSnapshot } from './hardware-read';
 import { networkSnapshot } from './network-read';
-import { listSecrets, readSecret, writeSecrets } from './secrets';
+import { listSecrets, readSecret, secretKeyFingerprints, writeSecrets } from './secrets';
 import { siteDetails as siteDetailStore } from './site-details';
 import { circuitDetails as circuitDetailStore } from './circuit-details';
 import { settingsSnapshot } from './settings-store';
@@ -206,6 +206,10 @@ export class CanonicalStore {
 
   sealedSecret(name: string): SealedSecret | null {
     return readSecret(this.db, name);
+  }
+
+  secretKeyFingerprints(): string[] {
+    return secretKeyFingerprints(this.db);
   }
 
   secretNames(): { name: string; updatedAt: string }[] {

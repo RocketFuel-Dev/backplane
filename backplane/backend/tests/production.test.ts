@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import { createApp } from '../src/app';
 import { CanonicalStore } from '../src/canonical/store';
 import { openDatabase } from '../src/database';
+import { loadSecretKey, sealSecret } from '../src/secrets/crypto';
 import { DEFAULT_LOA_LOGO, loaLogoFromEnv, readLoaLogo } from '../src/outputs/loaLogo';
 
 function withDir(run: (dir: string) => Promise<void> | void) {
@@ -72,6 +73,24 @@ test('the first start creates an empty database and the key; a later start keeps
   openDatabase(db, key, message => messages.push(message)).close();
   assert.equal(messages.length, 1, 'an existing database is opened, not created');
   assert.equal(readFileSync(key, 'utf8'), keyBefore);
+}));
+
+test('a start warns when the stored secrets need a different key or the key file is missing', withDir(dir => {
+  const db = join(dir, 'backplane.sqlite'); const key = join(dir, 'secret.key'); const other = join(dir, 'other.key');
+  const warnings: string[] = [];
+  const open = (keyFile: string) => openDatabase(db, keyFile, () => {}, message => warnings.push(message)).close();
+  const store = openDatabase(db, key, () => {}, message => warnings.push(message));
+  store.storeSecrets([sealSecret(loadSecretKey(key), 'device:x:unlock-code', 'code')]);
+  store.close();
+  open(key);
+  assert.deepEqual(warnings, [], 'the key the secrets were stored with');
+  loadSecretKey(other, { create: true });
+  open(other);
+  assert.match(String(warnings[0]), /^1 of the 1 stored secrets were stored with a different key than .*other\.key/);
+  assert.doesNotMatch(String(warnings[0]), /code/, 'no secret value');
+  rmSync(key);
+  open(key);
+  assert.match(String(warnings[1]), /^The 1 stored secrets can't be read: /);
 }));
 
 test('BACKPLANE_LOA_LOGO: the built-in logo by default, "none", or a PNG, JPEG or SVG file up to 1 MB', withDir(dir => {
