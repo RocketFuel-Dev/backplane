@@ -151,16 +151,21 @@ built-in SQLite, the one the app uses. From `backplane/`:
 
 ```sh
 C=$(docker compose ps -q backplane)
-B=~/backups/$(date -u +%Y%m%dT%H%M%SZ); mkdir -p "$B" && chmod 700 ~/backups
-docker exec "$C" node -e "const s = require('node:sqlite'); s.backup(new s.DatabaseSync('/data/backplane.sqlite'), '/tmp/backup.sqlite')"
+B=~/backups/$(date -u +%Y%m%dT%H%M%SZ)
+mkdir -p -m 700 "$B"
+docker exec "$C" node -e "const s = require('node:sqlite'); s.backup(new s.DatabaseSync('/data/backplane.sqlite', { readOnly: true }), '/tmp/backup.sqlite')"
 docker cp "$C":/tmp/backup.sqlite "$B/backplane.sqlite"
 docker cp "$C":/data/secret.key "$B/secret.key"
 docker exec "$C" rm /tmp/backup.sqlite
-sqlite3 "$B/backplane.sqlite" 'PRAGMA integrity_check'      # "ok"
+ls "$B"                                                      # backplane.sqlite and secret.key
+sqlite3 "$B/backplane.sqlite" 'PRAGMA integrity_check; SELECT count(*) FROM sites'   # "ok", then the number of sites
 ```
 
+Check the last two lines: both files are there, and the copy has your sites (an empty database passes
+`integrity_check` too).
+
 With `sqlite3` on the server, the volume's folder works too (it needs root):
-`sudo sqlite3 "$(docker volume inspect backplane_backplane-data --format '{{.Mountpoint}}')/backplane.sqlite" ".backup copy.sqlite"`.
+`sudo sqlite3 -readonly "$(docker volume inspect backplane_backplane-data --format '{{.Mountpoint}}')/backplane.sqlite" ".backup copy.sqlite"`.
 
 Without Docker, back up the files that `BACKPLANE_DB_PATH` and `BACKPLANE_SECRET_KEY_FILE` point to in
 `backplane/.env`. Their paths are relative to `backplane/backend/`, so run this from there:
