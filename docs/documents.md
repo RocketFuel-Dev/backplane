@@ -5,12 +5,13 @@ BackPlane generates these documents from the model:
 | Document | Endpoint | Formats |
 |---|---|---|
 | Switch configuration (production config) | `POST /api/outputs/config` | Text |
-| Installation runbook | `POST /api/outputs/installation` | HTML, PDF |
-| Staging runbook | `POST /api/outputs/staging` | HTML, PDF |
+| Installation runbook | `POST /api/outputs/installation` | HTML, PDF, Markdown |
+| Staging runbook | `POST /api/outputs/staging` | HTML, PDF, Markdown |
 | Letter of authorisation | `POST /api/outputs/loa` | PDF |
 
 They're generated, kept and deleted on a site's Documents tab. The fiber page's LOA panel uses the same API.
-`GET /api/outputs/capabilities` says which documents a site can have, and why not when it can't.
+`GET /api/outputs/capabilities?siteCode=<site code>` (and optionally `&deviceId=` for a switch) says which documents a
+site can have, and why not when it can't.
 
 ## How a document is made
 
