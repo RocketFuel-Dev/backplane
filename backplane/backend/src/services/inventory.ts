@@ -113,6 +113,13 @@ function use(store: CanonicalStore, tx: Tx, siteCode: string, iface: string, dev
   const patch = segment ? connectionPath(m, terminal, sitePatches(m, terminal.siteId)).find(p => p.id === segment) : terminal;
   if (!patch) throw new AppError('That segment is not part of this connection', 400);
   if (resource.kind === 'asset' && !m.s.assets.some(a => a.id === resource.assetId)) throw new AppError('Item not found', 404);
+  // Checked in the change, so an item marked damaged or retired since the dialog was opened is refused (as the screens
+  // read it: a condition starting with "damaged" or "retired"). Items already assigned keep their assignment.
+  if (resource.kind === 'asset') {
+    const condition = String(m.s.assets.find(a => a.id === resource.assetId)!.condition ?? '').trim();
+    const unusable = /^(damaged|retired)/i.exec(condition)?.[1]?.toLowerCase();
+    if (unusable) throw new AppError(`This item is marked ${unusable}; mark it available before assigning it`, 409);
+  }
   const category = (assetId: string) => m.partModel.get(m.s.assets.find(a => a.id === assetId)?.partModelId ?? '')?.category;
   // One item of each kind per connection: release the one it replaces.
   const replaced = m.s.allocations.filter(a => a.target.kind === 'localPatch' && a.target.id === patch.id && a.state !== 'released' && (

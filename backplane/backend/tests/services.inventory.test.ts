@@ -85,6 +85,21 @@ test('an item assigned elsewhere, or more cables than are free, is refused; noth
   assert.throws(() => assignInventory(w.store, 'AAA-1', { connectionInterface: 'Ethernet 9/1', cableItemId: cables(w, 'AAA-1')!.id }), /Connection with interface Ethernet 9\/1 not found/);
 }));
 
+test('a damaged or retired item is refused and the connection keeps the one it has', () => withWorld(w => {
+  assignInventory(w.store, 'AAA-1', { connectionInterface: 'Ethernet 1/1', transceiverItemId: item(w, 'AAA-1', 'T-AAA-1').id });
+  addInventory(w.store, { type: 'transceiver', model: 'QSFP-100G-LR4', serial_number: 'T-AAA-2' }, 'AAA-1');
+  const t2 = item(w, 'AAA-1', 'T-AAA-2').id;
+  for (const status of ['damaged', 'retired']) {
+    setItemStatus(w.store, t2, status);
+    assert.throws(() => assignInventory(w.store, 'AAA-1', { connectionInterface: 'Ethernet 1/1', transceiverItemId: t2 }),
+      (e: any) => e.statusCode === 409 && new RegExp(`marked ${status}`).test(e.message));
+    assert.equal(item(w, 'AAA-1', 'T-AAA-1').status, 'in-use', 'the assigned one stays');
+  }
+  setItemStatus(w.store, t2, 'available');
+  assignInventory(w.store, 'AAA-1', { connectionInterface: 'Ethernet 1/1', transceiverItemId: t2 });
+  assert.equal(item(w, 'AAA-1', 'T-AAA-2').status, 'in-use');
+}));
+
 test('ending a connection releases its inventory; installing one needs its inventory at the site', () => withWorld(w => {
   const aaa = w.site('AAA-1');
   assignPort(w.store, aaa, { fiberId: 'DIA-1', patchPanelPort: 'Port 2', switchInterface: 'Ethernet 2/1' });
