@@ -161,7 +161,21 @@ sqlite3 "$B/backplane.sqlite" 'PRAGMA integrity_check'      # "ok"
 
 With `sqlite3` on the server, the volume's folder works too (it needs root):
 `sudo sqlite3 "$(docker volume inspect backplane_backplane-data --format '{{.Mountpoint}}')/backplane.sqlite" ".backup copy.sqlite"`.
-Without Docker, run `sqlite3 backplane.sqlite ".backup copy.sqlite"` and copy the key file.
+
+Without Docker, back up the files that `BACKPLANE_DB_PATH` and `BACKPLANE_SECRET_KEY_FILE` point to in
+`backplane/.env`. Their paths are relative to `backplane/backend/`, so run this from there:
+
+```sh
+source ../.env
+B=~/backups/$(date -u +%Y%m%dT%H%M%SZ)
+mkdir -p -m 700 "$B"
+sqlite3 -readonly "$BACKPLANE_DB_PATH" ".backup $B/backplane.sqlite"
+cp "$BACKPLANE_SECRET_KEY_FILE" "$B/secret.key"
+sqlite3 "$B/backplane.sqlite" 'PRAGMA integrity_check; SELECT count(*) FROM sites'   # "ok", then the number of sites
+```
+
+`-readonly` makes a wrong path fail instead of quietly creating an empty database to back up. Check that the last
+line shows your sites: an empty database passes `integrity_check` too.
 
 Copy the backups off the server: they hold the key.
 
