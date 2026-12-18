@@ -326,6 +326,31 @@ test('rejected cleanup retires one shared browser generation after concurrent re
   assert.equal(tracked.resources.livePages.size, 0);
 });
 
+test('a warmed generation still waits for concurrent renders before a failed cleanup retires it', async () => {
+  let closes = 0;
+  const tracked = trackedPdfBrowserProvider(async generation => {
+    closes += 1;
+    if (generation === 1 && closes === 2) throw new Error('close failed');
+    // The other render is still closing its context when the failed one retires the generation.
+    if (generation === 1 && closes === 3) await new Promise(resolve => setTimeout(resolve, 10));
+  });
+  // One render first: the generation's lease count reaches 0 once before the overlapping renders.
+  const warm = await within(renderHtmlPdf('<p>warm</p>', { browserProvider: tracked.provider as never, timeoutMs: 20 }));
+  assert.equal(warm.toString(), '%PDF-tracked');
+
+  const overlapping = await within(Promise.allSettled([
+    renderHtmlPdf('<p>one</p>', { browserProvider: tracked.provider as never, timeoutMs: 20 }),
+    renderHtmlPdf('<p>two</p>', { browserProvider: tracked.provider as never, timeoutMs: 20 }),
+  ]));
+  assert.deepEqual(overlapping.map(result => result.status), ['rejected', 'fulfilled']);
+  assert.ok(
+    tracked.resources.events.indexOf('context:1:3:close-finish') < tracked.resources.events.indexOf('browser:1:close'),
+    'teardown waits for the concurrent render to release its lease',
+  );
+  assert.equal(tracked.resources.liveBrowsers.size, 0);
+  assert.equal(tracked.maxLiveBrowserCount(), 1);
+});
+
 test('hung cleanup retires the shared generation before relaunch without accumulating resources', async () => {
   const tracked = trackedPdfBrowserProvider(async generation => {
     if (generation === 1) return new Promise<void>(() => undefined);

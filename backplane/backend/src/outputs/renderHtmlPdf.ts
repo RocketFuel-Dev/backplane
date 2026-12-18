@@ -16,8 +16,8 @@ interface BrowserGeneration {
   browser?: TerminableBrowser;
   leases: number;
   retired: boolean;
-  drained: Promise<void>;
-  resolveDrained: () => void;
+  /** Set by a retirement waiting for the leases still out to be released. */
+  onDrained?: () => void;
   retirement?: Promise<void>;
 }
 
@@ -107,14 +107,11 @@ function poolFor(provider: PdfBrowserProvider | undefined): BrowserPool {
 }
 
 function newGeneration(pool: BrowserPool): BrowserGeneration {
-  let resolveDrained!: () => void;
   const generation: BrowserGeneration = {
     pool,
     browserPromise: pool.provider(),
     leases: 0,
     retired: false,
-    drained: new Promise<void>(resolve => { resolveDrained = resolve; }),
-    resolveDrained,
   };
   generation.browserPromise.then(
     browser => { generation.browser = browser; },
@@ -145,7 +142,13 @@ async function leaseBrowser(
 
 function releaseGeneration(generation: BrowserGeneration): void {
   generation.leases -= 1;
-  if (generation.leases === 0) generation.resolveDrained();
+  if (generation.leases === 0) generation.onDrained?.();
+}
+
+/** Resolves when the leases out now are released. A warm generation's count has been 0 before, so this is asked at retirement. */
+function drained(generation: BrowserGeneration): Promise<void> {
+  if (generation.leases === 0) return Promise.resolve();
+  return new Promise<void>(resolve => { generation.onDrained = resolve; });
 }
 
 function retireGeneration(generation: BrowserGeneration, timeoutMs: number): Promise<void> {
@@ -154,7 +157,7 @@ function retireGeneration(generation: BrowserGeneration, timeoutMs: number): Pro
   if (generation.pool.generation === generation) generation.pool.generation = null;
   const retirement = (async () => {
     await bounded(
-      generation.drained,
+      drained(generation),
       timeoutMs * GENERATION_DRAIN_TIMEOUT_MULTIPLIER,
       'PDF browser generation drain',
     );
