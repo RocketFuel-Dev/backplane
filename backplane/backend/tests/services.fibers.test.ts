@@ -55,6 +55,15 @@ test('a fiber can\'t switch between WAVE and DIA/DZX, nor leave a site where it\
   assert.equal(w.m().s.circuits.find(c => c.id === w.circuit('DIA-1'))!.type, 'dzx', 'DIA and DZX can swap');
 }));
 
+test('more endpoints than the type has sides at our sites are refused, not dropped', () => withWorld(w => {
+  const before = w.store.snapshot();
+  const three = [{ site_id: 'AAA-1' }, { site_id: 'BBB-2' }, { site_id: 'AAA-1' }];
+  assert.throws(() => createFiber(w.store, { id: 'WAVE-8', metadata: { name: 'Three ends', type: 'wave' }, endpoints: three }), /WAVE fiber has at most two endpoints/);
+  assert.throws(() => createFiber(w.store, { id: 'DIA-8', metadata: { name: 'Two ends', type: 'dia' }, endpoints: three.slice(0, 2) }), /DIA or DZX fiber has one endpoint/);
+  assert.throws(() => updateFiber(w.store, w.circuit('DZX-2'), { endpoints: [{ site_id: 'AAA-1' }, { site_id: 'BBB-2' }] }), /DIA or DZX fiber has one endpoint/);
+  assert.deepEqual(w.store.snapshot(), before);
+}));
+
 test('archiving a fiber hides it from the fiber list', () => withWorld(w => {
   archiveFiber(w.store, w.circuit('DZX-2'), null);
   assert.ok(w.m().archived.has(w.circuit('DZX-2')));

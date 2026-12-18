@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Plus, Trash2, Server, Network, Cable, MapPin, Settings } from 'lucide-react'
 import { useSites, useFiberProviders } from '@/api/hooks'
 import { FiberDeploymentType } from '../../../../shared/types'
-import { SITE_STATUSES, FIBER_TYPES, CONNECTOR_TYPES, CABLE_TYPES } from '../../../../shared/constants'
+import { SITE_STATUSES, FIBER_TYPES } from '../../../../shared/constants'
 
 // Form validation schema matching backend requirements
 const fiberFormSchema = z.object({
@@ -61,8 +61,9 @@ const fiberFormSchema = z.object({
   }).optional(), // Company information is optional
   endpoints: z.array(z.object({
     site_id: z.string().min(1, 'Site ID is required'),
-    location: z.string().min(1, 'Location is required'),
-    datacenter: z.string().min(1, 'Datacenter is required'),
+    // Shown from the site; the patch fields below from the site's patch matrix. None of them is saved from here.
+    location: z.string().optional(),
+    datacenter: z.string().optional(),
     port: z.string().optional().or(z.literal('')).transform(val => val === '' ? undefined : val), // Made optional for patch matrix assignment
     cable_type: z.string().optional().or(z.literal('')),
     connector_type: z.string().optional().or(z.literal('')),
@@ -71,6 +72,11 @@ const fiberFormSchema = z.object({
 })
 
 type FiberFormData = z.infer<typeof fiberFormSchema>
+
+/** The sides of a fiber at our sites: both of a WAVE, ours of the others. The backend refuses more. */
+export const maxFiberEndpoints = (type?: string) => (type === 'wave' ? 2 : 1)
+export const fiberEndpointLimit = (type?: string) =>
+  type === 'wave' ? 'A WAVE fiber has at most two endpoints' : 'This type of fiber has one endpoint, at our site'
 
 interface FiberFormProps {
   mode: 'create' | 'edit'
@@ -178,7 +184,7 @@ export function FiberForm({ mode, initialData, onSubmit, onCancel, isLoading = f
 
   // Add a new endpoint if addEndpoint parameter is true
   useEffect(() => {
-    if (addEndpoint && mode === 'edit') {
+    if (addEndpoint && mode === 'edit' && form.getValues('endpoints').length < maxFiberEndpoints(form.getValues('metadata.type'))) {
       append({
         site_id: '',
         location: '',
@@ -189,7 +195,7 @@ export function FiberForm({ mode, initialData, onSubmit, onCancel, isLoading = f
         interface: undefined,
       })
     }
-  }, [addEndpoint, mode, append])
+  }, [addEndpoint, mode, append, form])
 
   // Form steps configuration
   const steps: Step[] = [
@@ -259,6 +265,9 @@ export function FiberForm({ mode, initialData, onSubmit, onCancel, isLoading = f
           break
         case 3:
           await fiberFormSchema.shape.endpoints.parseAsync(values.endpoints)
+          if (values.endpoints.length > maxFiberEndpoints(values.metadata.type)) {
+            throw { issues: [{ path: [], message: `${fiberEndpointLimit(values.metadata.type)}; remove one` }] }
+          }
           break
       }
       setValidationErrors({})
@@ -342,6 +351,38 @@ export function FiberForm({ mode, initialData, onSubmit, onCancel, isLoading = f
       default: return 'bg-gray-100 text-gray-700 border-gray-200'
     }
   }
+
+  const atEndpointLimit = fields.length >= maxFiberEndpoints(fiberType)
+  // A disabled button gets no hover, so the tooltip is on its wrapper.
+  const addEndpointButton = (
+    <span title={atEndpointLimit ? fiberEndpointLimit(fiberType) : undefined}>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={atEndpointLimit}
+        onClick={() => append({ site_id: '', location: '', datacenter: '', port: '', cable_type: '', connector_type: '', interface: '' })}
+      >
+        <Plus className="h-4 w-4 mr-1" />
+        Add Endpoint
+      </Button>
+    </span>
+  )
+
+  // An endpoint's place and patch, shown read-only: the site gives the first, the site's patch matrix the rest.
+  const shown = (index: number, key: 'location' | 'datacenter' | 'port' | 'interface' | 'connector_type' | 'cable_type', empty: string) => (
+    <Input readOnly tabIndex={-1} className="bg-muted/50" value={form.watch(`endpoints.${index}.${key}`) ?? ''} placeholder={empty} />
+  )
+  const endpointDetails = (index: number) => (
+    <>
+      <FormField label="Location" description="From the site">{shown(index, 'location', 'Select a site')}</FormField>
+      <FormField label="Datacenter" description="From the site">{shown(index, 'datacenter', 'Select a site')}</FormField>
+      <FormField label="Port" description="Set in the site's patch matrix">{shown(index, 'port', 'Not assigned')}</FormField>
+      <FormField label="Interface" description="Set in the site's patch matrix">{shown(index, 'interface', 'Not assigned')}</FormField>
+      <FormField label="Connector Type" description="Set in the site's patch matrix">{shown(index, 'connector_type', 'Not set')}</FormField>
+      <FormField label="Cable Type" description="Set in the site's patch matrix" className="md:col-span-2">{shown(index, 'cable_type', 'Not set')}</FormField>
+    </>
+  )
 
   // Check if endpoints need patch matrix assignment
   const needsPatchMatrixAssignment = () => {
@@ -804,26 +845,10 @@ export function FiberForm({ mode, initialData, onSubmit, onCancel, isLoading = f
                 <Server className="h-5 w-5" />
                 <span>Circuit Endpoints</span>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => append({
-                  site_id: '',
-                  location: '',
-                  datacenter: '',
-                  port: '',
-          cable_type: '',
-          connector_type: '',
-                  interface: '',
-                })}
-              >
-                <Plus className="h-4 w-4 mr-1" />
-                Add Endpoint
-              </Button>
+              {addEndpointButton}
             </CardTitle>
             <CardDescription>
-              Configure the endpoints where this fiber connects to sites
+              The sites this fiber connects to. Ports, interfaces, connectors and cables are set in each site's patch matrix.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
@@ -877,94 +902,7 @@ export function FiberForm({ mode, initialData, onSubmit, onCancel, isLoading = f
                     />
                   </FormField>
 
-                  <FormField
-                    label="Location"
-                    required
-                    error={validationErrors[`endpoints.${index}.location`]}
-                  >
-                    <Input
-                      {...form.register(`endpoints.${index}.location` as const)}
-                      placeholder="Geographic location"
-                    />
-                  </FormField>
-
-                  <FormField
-                    label="Datacenter"
-                    required
-                    error={validationErrors[`endpoints.${index}.datacenter`]}
-                  >
-                    <Input
-                      {...form.register(`endpoints.${index}.datacenter` as const)}
-                      placeholder="Datacenter facility"
-                    />
-                  </FormField>
-
-                  <FormField
-                    label="Port"
-                    error={validationErrors[`endpoints.${index}.port`]}
-                    description="Leave empty if assigning via patch matrix"
-                  >
-                    <Input
-                      {...form.register(`endpoints.${index}.port` as const)}
-                      placeholder="e.g., Port 1, A-01 (optional)"
-                    />
-                  </FormField>
-
-                  <FormField
-                    label="Interface"
-                    error={validationErrors[`endpoints.${index}.interface`]}
-                    description="Leave empty if assigning via patch matrix"
-                  >
-                    <Input
-                      {...form.register(`endpoints.${index}.interface` as const)}
-                      placeholder="e.g., Ethernet1, Et49/1 (optional)"
-                    />
-                  </FormField>
-
-                  <FormField
-                    label="Connector Type"
-                    error={validationErrors[`endpoints.${index}.connector_type`]}
-                    description="Can be set later during patch matrix assignment"
-                  >
-                    <Controller
-                      control={form.control}
-                      name={`endpoints.${index}.connector_type` as const}
-                      render={({ field }) => (
-                        <Select
-                          value={field.value}
-                          onValueChange={field.onChange}
-                          options={[
-                            { value: '', label: 'Select connector type...' },
-                            ...(CONNECTOR_TYPES as any)
-                          ]}
-                          placeholder="Select connector type..."
-                        />
-                      )}
-                    />
-                  </FormField>
-
-                  <FormField
-                    label="Cable Type"
-                    error={validationErrors[`endpoints.${index}.cable_type`]}
-                    description="Can be set later during patch matrix assignment"
-                    className="md:col-span-2"
-                  >
-                    <Controller
-                      control={form.control}
-                      name={`endpoints.${index}.cable_type` as const}
-                      render={({ field }) => (
-                        <Select
-                          value={field.value}
-                          onValueChange={field.onChange}
-                          options={[
-                            { value: '', label: 'Select cable type...' },
-                            ...(CABLE_TYPES as any)
-                          ]}
-                          placeholder="Select cable type..."
-                        />
-                      )}
-                    />
-                  </FormField>
+                  {endpointDetails(index)}
                 </div>
               </div>
             ))}
@@ -1307,23 +1245,7 @@ export function FiberForm({ mode, initialData, onSubmit, onCancel, isLoading = f
             <div className="border-t pt-6">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-lg font-semibold">Circuit Endpoints</h3>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => append({
-                    site_id: '',
-                    location: '',
-                    datacenter: '',
-                    port: '',
-                    cable_type: '',
-                    connector_type: '',
-                    interface: '',
-                  })}
-                >
-                  <Plus className="h-4 w-4 mr-1" />
-                  Add Endpoint
-                </Button>
+                {addEndpointButton}
               </div>
               {fields.map((field, index) => (
                 <div key={field.id} className="border rounded-lg p-4 mb-4 space-y-4">
@@ -1369,64 +1291,7 @@ export function FiberForm({ mode, initialData, onSubmit, onCancel, isLoading = f
                         )}
                       />
                     </FormField>
-                    <FormField label="Location" required>
-                      <Input
-                        {...form.register(`endpoints.${index}.location` as const)}
-                        placeholder="Geographic location"
-                      />
-                    </FormField>
-                    <FormField label="Datacenter" required>
-                      <Input
-                        {...form.register(`endpoints.${index}.datacenter` as const)}
-                        placeholder="Data center facility"
-                      />
-                    </FormField>
-                    <FormField label="Port" description="Can be set later during patch matrix assignment">
-                      <Input
-                        {...form.register(`endpoints.${index}.port` as const)}
-                        placeholder="e.g., Et1/1, Gi0/0/1 (optional)"
-                      />
-                    </FormField>
-                    <FormField label="Cable Type" description="Can be set later during patch matrix assignment">
-                      <Controller
-                        control={form.control}
-                        name={`endpoints.${index}.cable_type` as const}
-                        render={({ field }) => (
-                          <Select
-                            value={field.value}
-                            onValueChange={field.onChange}
-                            options={[
-                              { value: '', label: 'Select cable type...' },
-                              ...(CABLE_TYPES as any)
-                            ]}
-                            placeholder="Select cable type..."
-                          />
-                        )}
-                      />
-                    </FormField>
-                    <FormField label="Connector Type" description="Can be set later during patch matrix assignment">
-                      <Controller
-                        control={form.control}
-                        name={`endpoints.${index}.connector_type` as const}
-                        render={({ field }) => (
-                          <Select
-                            value={field.value}
-                            onValueChange={field.onChange}
-                            options={[
-                              { value: '', label: 'Select connector type...' },
-                              ...(CONNECTOR_TYPES as any)
-                            ]}
-                            placeholder="Select connector type..."
-                          />
-                        )}
-                      />
-                    </FormField>
-                    <FormField label="Interface" description="Can be set later during patch matrix assignment">
-                      <Input
-                        {...form.register(`endpoints.${index}.interface` as const)}
-                        placeholder="e.g., Ethernet25/1 (optional)"
-                      />
-                    </FormField>
+                    {endpointDetails(index)}
                   </div>
                 </div>
               ))}

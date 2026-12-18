@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { NetworkConfigForm } from '@/components/forms/NetworkConfigForm'
+import { fiberEndpointLimit, maxFiberEndpoints } from '@/components/forms/FiberForm'
 import { 
   Cable, 
   Edit, 
@@ -388,13 +389,16 @@ export function FiberDetailPage() {
               <CardTitle className="flex justify-between items-center">
                 Circuit Endpoints
                 {fiber.endpoints.length > 0 && (
-                  <Button 
-                    size="sm" 
-                    onClick={() => navigate(`/fibers/${id}/edit?step=endpoints&addEndpoint=true`)}
-                  >
-                    <Plus className="h-4 w-4 mr-1" />
-                    Add Endpoint
-                  </Button>
+                  <span title={fiber.endpoints.length >= maxFiberEndpoints(fiber.metadata.type) ? fiberEndpointLimit(fiber.metadata.type) : undefined}>
+                    <Button
+                      size="sm"
+                      disabled={fiber.endpoints.length >= maxFiberEndpoints(fiber.metadata.type)}
+                      onClick={() => navigate(`/fibers/${id}/edit?step=endpoints&addEndpoint=true`)}
+                    >
+                      <Plus className="h-4 w-4 mr-1" />
+                      Add Endpoint
+                    </Button>
+                  </span>
                 )}
               </CardTitle>
             </CardHeader>

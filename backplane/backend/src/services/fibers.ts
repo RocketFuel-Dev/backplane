@@ -18,15 +18,20 @@ const has = (o: unknown, k: string) => !!o && typeof o === 'object' && (o as Raw
 const modelType = (t: unknown) => (t === 'management_oob' || t === 'backbone' ? 'dia' : t === 'wave' || t === 'dzx' || t === 'dia' ? t : null);
 type Saved = Record<string, unknown>;
 
-function endpointSites(store: CanonicalStore, body: Raw): (string | null)[] {
+/** The sites of the form's endpoints; more than the type has sides at our sites is refused, not dropped. */
+function endpointSites(store: CanonicalStore, body: Raw, type: 'wave' | 'dia' | 'dzx'): (string | null)[] {
   const m = loadModel(store);
-  return (Array.isArray(body.endpoints) ? body.endpoints : []).map((e: Raw) => {
+  const sites = (Array.isArray(body.endpoints) ? body.endpoints : []).map((e: Raw) => {
     const code = v(e?.site_id);
     if (!code) return null;
     const id = resolveSite(m, code);
     if (!id) throw new AppError(`Site ${code} does not exist`, 400);
     return id;
   });
+  if (sites.filter(Boolean).length > (type === 'wave' ? 2 : 1)) {
+    throw new AppError(type === 'wave' ? 'A WAVE fiber has at most two endpoints' : 'A DIA or DZX fiber has one endpoint, at our site', 400);
+  }
+  return sites;
 }
 
 export function createFiber(store: CanonicalStore, body: Raw): string {
@@ -39,7 +44,7 @@ export function createFiber(store: CanonicalStore, body: Raw): string {
   const saved: Saved = { code, name, type };
   return store.write({ type: 'createFiber', payload: saved }, tx => {
     if (store.rows('SELECT 1 FROM circuits WHERE code = ? COLLATE NOCASE', code).length) throw new AppError(`Fiber ID ${code} is already used`, 409);
-    const sites = endpointSites(store, body);
+    const sites = endpointSites(store, body, type);
     const ourSlot = body.connection_relationship?.our_role === 'z_side' ? 'Z' : 'A';
     const partner = v(body.connection_relationship?.partner_company);   // as the form sends it (the form pre-fills a DIA's)
     const circuitId = createCircuit(tx, type === 'wave'
@@ -102,7 +107,7 @@ function saveForm(store: CanonicalStore, tx: Tx, circuitId: string, body: Raw, s
   }
 
   if (Array.isArray(body.endpoints)) {
-    const sites = endpointSites(store, body);
+    const sites = endpointSites(store, body, type ?? circuit.type);
     const owned = ends().filter(e => e.ownership === 'owned').sort((a, b) => a.slot.localeCompare(b.slot));
     const wanted = sites.filter((s): s is string => !!s);
     const kept = new Set(owned.filter(e => e.siteId && wanted.includes(e.siteId)).map(e => e.siteId));
