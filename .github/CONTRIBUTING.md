@@ -45,7 +45,7 @@ For anything bigger than a small fix, open an issue first so the approach can be
    to the frontend components), with made-up data built through the services.
 5. **Update the docs** that the change affects, in `docs/` or a module README.
 6. **Run `scripts/dev.sh check`** in `backplane/` and make sure it passes: backend typecheck, tests and build, then
-   frontend tests and build.
+   frontend tests and build. CI runs the same check on every pull request, and builds and starts the Docker image.
 7. **Commit** with short messages in the form `type: what changed`, for example
    `fix: the fiber form shows why a step can't continue`. The types in use are `feat`, `fix`, `docs`, `refactor`,
    `test` and `chore`; an optional scope goes in brackets, `feat(patch matrix): …`.
