@@ -152,7 +152,7 @@ generation that fails is still recorded, and the error response carries it in `d
 | POST | `/config` | A switch config: `siteId`, optional `deviceId` |
 | POST | `/installation` | An installation runbook: `siteId`, `scope`, `formats` (`html`, `pdf`, `markdown`), optional `sections`, `connections`, `deviceId` |
 | POST | `/staging` | A staging runbook: `siteId`, `scope`, `formats`, `sections` (only with `staging-custom`), optional `deviceId` |
-| POST | `/loa` | An LOA for a DZX fiber: `siteId`, `circuitId` |
+| POST | `/loa` | An LOA for a DZX fiber: `siteId`, `circuitId`, `formats` (`["pdf"]`, the only one) |
 | GET | `/?siteId=&limit=&cursor=` | Generated documents, newest first (`limit` up to 100), with `nextCursor` for the next page |
 | GET | `/:generationId` | One generated document's record |
 | GET | `/:generationId/source` | The site view it was generated from, and its options |
